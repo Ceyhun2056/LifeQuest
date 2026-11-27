@@ -1,7 +1,12 @@
 from typing import Literal
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
+
+from app.auth import router as auth_router
 
 
 class HealthResponse(BaseModel):
@@ -13,6 +18,18 @@ app = FastAPI(
     description="Backend for the LifeQuest productivity app.",
     version="0.1.0",
 )
+
+app.include_router(auth_router)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request: Request, error: RequestValidationError):
+    if not request.url.path.startswith("/auth/"):
+        return await request_validation_exception_handler(request, error)
+
+    # Validation errors include rejected input by default. Keep credentials out of responses.
+    detail = [{key: item[key] for key in ("loc", "msg", "type")} for item in error.errors()]
+    return JSONResponse(status_code=422, content={"detail": detail})
 
 
 @app.get("/health", response_model=HealthResponse, tags=["Monitoring"])

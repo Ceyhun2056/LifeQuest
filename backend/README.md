@@ -35,3 +35,15 @@ python -m alembic current
 
 Generate future migrations with `python -m alembic revision --autogenerate -m "Describe the change"`.
 Review the generated migration before applying it. The health endpoint can run without a database.
+
+## Account API
+
+Run `python -m alembic upgrade head` before trying registration or sign-in.
+Use JSON with `email` and `password` for `POST /auth/register` and `POST /auth/login`.
+Registration accepts passwords from 15 to 128 characters and returns the account's
+ID and email. Login returns `access_token`, `token_type`, and `expires_at`. Sessions
+expire after eight hours.
+
+Send `Authorization: Bearer <access_token>` to `GET /auth/me` and
+`POST /auth/logout`. Logout revokes that token. The database stores salted
+Argon2id password hashes and session-token digests.
