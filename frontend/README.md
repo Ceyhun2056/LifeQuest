@@ -17,6 +17,6 @@ Open the local URL printed by Vite. To check types and build the production bund
 npm run build
 ```
 
-The dashboard uses sample quest data. Checking a quest previews its XP reward. The other routes are placeholders for upcoming features.
+The dashboard uses sample quest data. Checking a quest previews its XP reward. Sign-in and registration are available at `/sign-in` and `/register`. Their forms validate locally and preview the submission state. They do not send or save credentials. Account API integration and the other feature routes are planned for later commits.
 
 Design reference: [LifeQuest dashboard in Figma](https://www.figma.com/design/FgaIHwA3W78LLtwBGSg9lW?node-id=5-233).

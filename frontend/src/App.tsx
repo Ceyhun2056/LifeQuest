@@ -8,6 +8,8 @@ import spark from './assets/pixel-icon-spark.svg'
 import trailkeeper from './assets/original-sprite-trailkeeper.svg'
 import willowTrail from './assets/original-pixel-artwork-willow-trail.svg'
 
+import { AuthScreen } from './auth/AuthScreen'
+
 const navigation = [
   { label: 'Dashboard', path: '/', icon: dashboard },
   { label: 'Quests', path: '/quests', icon: quest },
@@ -45,7 +47,7 @@ function Layout() {
         </nav>
         <div className="account">
           <span className="avatar"><img src={trailkeeper} alt="" /></span>
-          <span><strong>Trailkeeper</strong><small>Demo profile</small></span>
+          <span><strong>Trailkeeper</strong><small><Link to="/sign-in">Sign in</Link></small></span>
         </div>
       </aside>
       <header className="mobile-header"><Brand /><Link className="button button-mint" to="/quests/new">+ New quest</Link></header>
@@ -123,6 +125,7 @@ function Dashboard() {
         </div>
       </div>
       <Link className="button journal-link" to="/journal">Open adventure journal</Link>
+      <Link className="button mobile-sign-in" to="/sign-in">Sign in</Link>
     </>
   )
 }
@@ -141,6 +144,8 @@ function RoutePreview({ title }: { title: string }) {
 export function App() {
   return (
     <Routes>
+      <Route path="sign-in" element={<AuthScreen key="sign-in" />} />
+      <Route path="register" element={<AuthScreen key="register" registration />} />
       <Route element={<Layout />}>
         <Route index element={<Dashboard />} />
         <Route path="quests" element={<RoutePreview title="Quests" />} />
