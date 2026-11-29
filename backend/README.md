@@ -47,3 +47,21 @@ expire after eight hours.
 Send `Authorization: Bearer <access_token>` to `GET /auth/me` and
 `POST /auth/logout`. Logout revokes that token. The database stores salted
 Argon2id password hashes and session-token digests.
+
+## Quest API
+
+Use the Bearer token from sign-in for all quest requests.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| POST | `/quests` | Create a quest and return it with status 201. |
+| GET | `/quests` | List your quests, newest first. Use `limit` (1–100, default 50) and `offset` to page through results. |
+| GET | `/quests/{quest_id}` | View one of your quests. |
+| PATCH | `/quests/{quest_id}` | Edit selected fields on one of your quests. |
+| DELETE | `/quests/{quest_id}` | Delete one of your quests and return status 204. |
+
+Creation requires a nonblank `title` and a `difficulty` of `easy`, `medium`,
+or `hard`. Include `description` or a timezone-aware ISO 8601 `due_at` if needed.
+With PATCH, omit fields to keep their values. Pass `null` to clear
+`description` or `due_at`. An unknown quest ID and a quest owned by another
+account both return 404.
