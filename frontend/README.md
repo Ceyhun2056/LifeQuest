@@ -17,6 +17,8 @@ Open the local URL printed by Vite. To check types and build the production bund
 npm run build
 ```
 
-The dashboard uses sample quest data. Checking a quest previews its XP reward. Sign-in and registration are available at `/sign-in` and `/register`. Their forms validate locally and preview the submission state. They do not send or save credentials. Account API integration and the other feature routes are planned for later commits.
+The dashboard uses sample quest data. Checking a quest previews its XP reward. Sign-in and registration are available at `/sign-in` and `/register`. Start the FastAPI backend and apply its migrations before opening those forms. Vite proxies `/auth` to `http://127.0.0.1:8000`. Set `LIFEQUEST_API_ORIGIN` in the environment or a local frontend `.env` file if the backend listens elsewhere. For a deployed frontend, forward same-origin `/auth` requests to FastAPI.
+
+The dashboard and feature routes require sign-in. The frontend keeps the bearer token in memory, so refreshing or closing the tab requires signing in again. Use **Sign out** to revoke the session on the server.
 
 Design reference: [LifeQuest dashboard in Figma](https://www.figma.com/design/FgaIHwA3W78LLtwBGSg9lW?node-id=5-233).
