@@ -93,8 +93,6 @@ export function AuthScreen({ registration = false, onSignIn }: {
         const session = await signIn(credentials, controller.signal)
         if (controller.signal.aborted) return
         onSignIn(session)
-        const next = location.state?.from
-        navigate(typeof next === 'string' && /^\/(?![\\/])/.test(next) ? next : '/', { replace: true })
       }
     } catch (error) {
       if (controller.signal.aborted) return
