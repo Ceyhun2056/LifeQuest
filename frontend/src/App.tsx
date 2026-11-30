@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Link, NavLink, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import badge from './assets/pixel-icon-badge.svg'
 import dashboard from './assets/pixel-icon-dashboard.svg'
@@ -10,6 +10,7 @@ import willowTrail from './assets/original-pixel-artwork-willow-trail.svg'
 
 import { AuthScreen } from './auth/AuthScreen'
 import { signOut, type AccountSession } from './auth/accountApi'
+import { QuestScreens } from './quests/QuestScreens'
 
 const navigation = [
   { label: 'Dashboard', path: '/', icon: dashboard },
@@ -177,15 +178,17 @@ export function App() {
     return () => window.clearTimeout(timeout)
   }, [session])
 
+  const clearSession = useCallback(() => setSession(null), [])
+  const requestedPath = location.state?.from
+  const signedInPath = typeof requestedPath === 'string' && /^\/(?![\\/])/.test(requestedPath) ? requestedPath : '/'
   const signInRedirect = <Navigate to="/sign-in" replace state={{ from: location.pathname + location.search }} />
   return (
     <Routes>
-      <Route path="sign-in" element={session ? <Navigate to="/" replace /> : <AuthScreen key="sign-in" onSignIn={setSession} />} />
+      <Route path="sign-in" element={session ? <Navigate to={signedInPath} replace /> : <AuthScreen key="sign-in" onSignIn={setSession} />} />
       <Route path="register" element={session ? <Navigate to="/" replace /> : <AuthScreen key="register" registration onSignIn={setSession} />} />
-      <Route element={session ? <Layout session={session} onSignOut={() => setSession(null)} /> : signInRedirect}>
+      <Route element={session ? <Layout session={session} onSignOut={clearSession} /> : signInRedirect}>
         <Route index element={<Dashboard />} />
-        <Route path="quests" element={<RoutePreview title="Quests" />} />
-        <Route path="quests/new" element={<RoutePreview title="New quest" />} />
+        <Route path="quests/*" element={session && <QuestScreens token={session.token} onUnauthorized={clearSession} />} />
         <Route path="questlines" element={<RoutePreview title="Questlines" />} />
         <Route path="questlines/new" element={<RoutePreview title="Generate questline" />} />
         <Route path="achievements" element={<RoutePreview title="Achievements" />} />

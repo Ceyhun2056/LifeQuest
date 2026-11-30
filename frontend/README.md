@@ -22,3 +22,10 @@ The dashboard uses sample quest data. Checking a quest previews its XP reward. S
 The dashboard and feature routes require sign-in. The frontend keeps the bearer token in memory, so refreshing or closing the tab requires signing in again. Use **Sign out** to revoke the session on the server.
 
 Design reference: [LifeQuest dashboard in Figma](https://www.figma.com/design/FgaIHwA3W78LLtwBGSg9lW?node-id=5-233).
+
+## Quest board
+
+The quest board uses the FastAPI quest endpoints for listing, viewing, creating,
+editing, and deleting quests. For deployed frontends, forward same-origin
+`/api/quests` requests to FastAPI's `/quests` routes, removing the `/api` prefix.
+Vite handles this rewrite in development and preview.
