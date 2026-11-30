@@ -7,6 +7,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from app.auth import router as auth_router
+from app.questlines import router as questline_router
 from app.quests import router as quest_router
 
 
@@ -22,6 +23,7 @@ app = FastAPI(
 
 app.include_router(auth_router)
 app.include_router(quest_router)
+app.include_router(questline_router)
 
 
 @app.exception_handler(RequestValidationError)
