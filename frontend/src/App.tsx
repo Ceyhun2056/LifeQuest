@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from 'react'
-import { Link, NavLink, Outlet, Route, Routes } from 'react-router-dom'
+import { useEffect, useState, type ReactNode } from 'react'
+import { Link, NavLink, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import badge from './assets/pixel-icon-badge.svg'
 import dashboard from './assets/pixel-icon-dashboard.svg'
 import map from './assets/pixel-icon-map.svg'
@@ -9,6 +9,7 @@ import trailkeeper from './assets/original-sprite-trailkeeper.svg'
 import willowTrail from './assets/original-pixel-artwork-willow-trail.svg'
 
 import { AuthScreen } from './auth/AuthScreen'
+import { signOut, type AccountSession } from './auth/accountApi'
 
 const navigation = [
   { label: 'Dashboard', path: '/', icon: dashboard },
@@ -32,7 +33,29 @@ function Brand() {
   )
 }
 
-function Layout() {
+function Layout({ session, onSignOut }: { session: AccountSession; onSignOut: () => void }) {
+  const [signingOut, setSigningOut] = useState(false)
+  const [signOutError, setSignOutError] = useState(false)
+
+  async function endSession() {
+    setSignOutError(false)
+    setSigningOut(true)
+    try {
+      await signOut(session.token)
+      onSignOut()
+    } catch {
+      setSignOutError(true)
+    } finally {
+      setSigningOut(false)
+    }
+  }
+
+  const signOutButton = (
+    <button type="button" className="account-sign-out" disabled={signingOut} onClick={endSession}>
+      {signingOut ? 'Signing out…' : 'Sign out'}
+    </button>
+  )
+
   return (
     <div className="app-shell">
       <a className="skip-link" href="#main-content">Skip to content</a>
@@ -47,11 +70,15 @@ function Layout() {
         </nav>
         <div className="account">
           <span className="avatar"><img src={trailkeeper} alt="" /></span>
-          <span><strong>Trailkeeper</strong><small><Link to="/sign-in">Sign in</Link></small></span>
+          <span className="account-details"><strong>{session.account.email}</strong>{signOutButton}</span>
         </div>
       </aside>
       <header className="mobile-header"><Brand /><Link className="button button-mint" to="/quests/new">+ New quest</Link></header>
-      <main id="main-content" className="main" tabIndex={-1}><Outlet /></main>
+      <main id="main-content" className="main" tabIndex={-1}>
+        <div className="mobile-account">{signOutButton}</div>
+        {signOutError && <p className="auth-feedback auth-error" role="alert">Couldn’t sign out. Try again.</p>}
+        <Outlet />
+      </main>
     </div>
   )
 }
@@ -125,7 +152,6 @@ function Dashboard() {
         </div>
       </div>
       <Link className="button journal-link" to="/journal">Open adventure journal</Link>
-      <Link className="button mobile-sign-in" to="/sign-in">Sign in</Link>
     </>
   )
 }
@@ -142,11 +168,21 @@ function RoutePreview({ title }: { title: string }) {
 }
 
 export function App() {
+  const [session, setSession] = useState<AccountSession | null>(null)
+  const location = useLocation()
+
+  useEffect(() => {
+    if (!session) return
+    const timeout = window.setTimeout(() => setSession(null), Math.max(0, session.expiresAt - Date.now()))
+    return () => window.clearTimeout(timeout)
+  }, [session])
+
+  const signInRedirect = <Navigate to="/sign-in" replace state={{ from: location.pathname + location.search }} />
   return (
     <Routes>
-      <Route path="sign-in" element={<AuthScreen key="sign-in" />} />
-      <Route path="register" element={<AuthScreen key="register" registration />} />
-      <Route element={<Layout />}>
+      <Route path="sign-in" element={session ? <Navigate to="/" replace /> : <AuthScreen key="sign-in" onSignIn={setSession} />} />
+      <Route path="register" element={session ? <Navigate to="/" replace /> : <AuthScreen key="register" registration onSignIn={setSession} />} />
+      <Route element={session ? <Layout session={session} onSignOut={() => setSession(null)} /> : signInRedirect}>
         <Route index element={<Dashboard />} />
         <Route path="quests" element={<RoutePreview title="Quests" />} />
         <Route path="quests/new" element={<RoutePreview title="New quest" />} />

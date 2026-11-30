@@ -1,7 +1,8 @@
-import { useEffect, useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import spark from '../assets/pixel-icon-spark.svg'
 import willowTrail from '../assets/original-pixel-artwork-willow-trail.svg'
+import { AccountApiError, registerAccount, signIn, type AccountSession } from './accountApi'
 import './auth.css'
 
 type FieldName = 'email' | 'password' | 'confirmation'
@@ -34,19 +35,24 @@ function PasswordField({ name, label, autoComplete, error }: {
   )
 }
 
-export function AuthScreen({ registration = false }: { registration?: boolean }) {
+export function AuthScreen({ registration = false, onSignIn }: {
+  registration?: boolean
+  onSignIn: (session: AccountSession) => void
+}) {
+  const navigate = useNavigate()
+  const location = useLocation()
+  const registered = !registration && location.state?.registered === true
   const [errors, setErrors] = useState<Errors>({})
-  const [status, setStatus] = useState<'idle' | 'pending' | 'preview'>('idle')
+  const [pending, setPending] = useState(false)
+  const [failure, setFailure] = useState('')
+  const request = useRef<AbortController | null>(null)
 
-  useEffect(() => {
-    if (status !== 'pending') return
-    const timer = window.setTimeout(() => setStatus('preview'), 450)
-    return () => window.clearTimeout(timer)
-  }, [status])
+  useEffect(() => () => request.current?.abort(), [])
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (status === 'pending') return
+    if (request.current) return
+    setFailure('')
     const form = event.currentTarget
     const values = new FormData(form)
     const email = form.elements.namedItem('email') as HTMLInputElement
@@ -55,6 +61,11 @@ export function AuthScreen({ registration = false }: { registration?: boolean })
 
     if (!email.validity.valid) nextErrors.email = 'Enter a valid email address.'
     if (!password) nextErrors.password = 'Enter your password.'
+    else if (registration && Array.from(password).length < 15) {
+      nextErrors.password = 'Use at least 15 characters.'
+    } else if (Array.from(password).length > 128) {
+      nextErrors.password = 'Use at most 128 characters.'
+    }
     if (registration) {
       const confirmation = values.get('confirmation')
       if (!confirmation) nextErrors.confirmation = 'Confirm your password.'
@@ -64,18 +75,45 @@ export function AuthScreen({ registration = false }: { registration?: boolean })
     setErrors(nextErrors)
     const firstInvalid = Object.keys(nextErrors)[0]
     if (firstInvalid) {
-      setStatus('idle')
       const field = form.elements.namedItem(firstInvalid)
       if (field instanceof HTMLInputElement) field.focus()
       return
     }
 
-    form.reset()
-    setStatus('pending')
+    const controller = new AbortController()
+    request.current = controller
+    setPending(true)
+    try {
+      const credentials = { email: email.value, password }
+      if (registration) {
+        await registerAccount(credentials, controller.signal)
+        if (controller.signal.aborted) return
+        navigate('/sign-in', { replace: true, state: { registered: true } })
+      } else {
+        const session = await signIn(credentials, controller.signal)
+        if (controller.signal.aborted) return
+        onSignIn(session)
+        const next = location.state?.from
+        navigate(typeof next === 'string' && /^\/(?![\\/])/.test(next) ? next : '/', { replace: true })
+      }
+    } catch (error) {
+      if (controller.signal.aborted) return
+      if (error instanceof AccountApiError && error.status === 401) {
+        setFailure('Email or password is incorrect.')
+      } else if (error instanceof AccountApiError && error.status === 409) {
+        setFailure('An account already exists for this email.')
+      } else if (error instanceof AccountApiError && error.status === 422) {
+        setFailure('Check the email and password and try again.')
+      } else {
+        setFailure('Account services are unavailable. Try again in a moment.')
+      }
+    } finally {
+      request.current = null
+      if (!controller.signal.aborted) setPending(false)
+    }
   }
 
   const title = registration ? 'Create account' : 'Sign in'
-  const pending = status === 'pending'
 
   return (
     <main className="auth-layout">
@@ -94,6 +132,7 @@ export function AuthScreen({ registration = false }: { registration?: boolean })
         <div className="panel auth-card">
           <h1 id="auth-title">{title}</h1>
           <p className="auth-description">{registration ? 'Set up your LifeQuest account.' : 'Pick up where you left off.'}</p>
+          {registered && <p className="auth-feedback" role="status">Account created. You can sign in now.</p>}
           <form noValidate onSubmit={submit} aria-busy={pending}>
             <fieldset disabled={pending}>
               <div className="auth-field">
@@ -108,7 +147,7 @@ export function AuthScreen({ registration = false }: { registration?: boolean })
                 {pending ? (registration ? 'Submitting…' : 'Signing in…') : title}
               </button>
             </fieldset>
-            {status === 'preview' && <p className="auth-feedback" role="status">Form preview complete. Account services will be connected in a later update.</p>}
+            {failure && <p className="auth-feedback auth-error" role="alert">{failure}</p>}
           </form>
           <Link className="auth-switch" to={registration ? '/sign-in' : '/register'}>
             {registration ? 'Already have an account? Sign in' : 'New to LifeQuest? Create an account'}
