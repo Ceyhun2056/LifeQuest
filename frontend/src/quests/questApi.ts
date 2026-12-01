@@ -7,7 +7,7 @@ export type QuestFields = {
   difficulty: Difficulty
 }
 
-export type Quest = QuestFields & { id: number; completed_at: string | null }
+export type Quest = QuestFields & { id: number; completed_at: string | null; questline_id: number | null; position: number | null }
 
 export class QuestApiError extends Error {
   constructor(public readonly status: number) {

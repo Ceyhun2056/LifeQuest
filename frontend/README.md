@@ -29,3 +29,13 @@ The quest board uses the FastAPI quest endpoints for listing, viewing, creating,
 editing, and deleting quests. For deployed frontends, forward same-origin
 `/api/quests` requests to FastAPI's `/quests` routes, removing the `/api` prefix.
 Vite handles this rewrite in development and preview.
+
+## Questlines
+
+Questlines group existing quests in the order they are selected. The overview
+and detail views use live progress from FastAPI. The trail map shows up to five
+steps. Longer questlines use the list view.
+
+For deployments, forward same-origin `/api/questlines` requests to FastAPI's
+`/questlines` routes, removing the `/api` prefix. Vite handles this rewrite in
+development and preview.

@@ -5,9 +5,11 @@ import { defineConfig, loadEnv } from 'vite'
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'LIFEQUEST_')
   const target = env.LIFEQUEST_API_ORIGIN || 'http://127.0.0.1:8000'
+  const api = { target, rewrite: (path: string) => path.replace(/^\/api/, '') }
   const proxy = {
     '/auth': target,
-    '/api/quests': { target, rewrite: (path: string) => path.replace(/^\/api/, '') },
+    '/api/quests': api,
+    '/api/questlines': api,
   }
 
   return {
