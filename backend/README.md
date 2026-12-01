@@ -65,3 +65,22 @@ or `hard`. Include `description` or a timezone-aware ISO 8601 `due_at` if needed
 With PATCH, omit fields to keep their values. Pass `null` to clear
 `description` or `due_at`. An unknown quest ID and a quest owned by another
 account both return 404.
+
+## Questline API
+
+Send the same Bearer token used for quests.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| POST | `/questlines` | Create a questline with a required `title` and an optional `goal`. |
+| GET | `/questlines` | List your questlines and their progress counts. Supports the same pagination as quests. |
+| GET | `/questlines/{questline_id}` | View a questline and its quests in order. |
+| PATCH | `/questlines/{questline_id}` | Edit the title or goal. Pass `null` to clear the goal. |
+| PUT | `/questlines/{questline_id}/quests` | Replace the ordered membership with `{"quest_ids":[3,1]}`. An empty list detaches all quests. |
+| DELETE | `/questlines/{questline_id}` | Delete the questline and keep its quests as standalone quests. |
+
+To save a reviewed plan, send optional `quest_ids` for existing quests and
+`quests` for new quests. New quests use the same fields as `POST /quests` and
+are appended after the existing quests, in the supplied order. A quest already
+assigned to a different questline returns 409. Missing quests and quests
+owned by another account return 404.
