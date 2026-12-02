@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { deleteQuest, getQuest, listQuests, QuestApiError, saveQuest, type Difficulty, type Quest, type QuestFields } from './questApi'
+import { useQuestRequest } from './useQuestRequest'
 import scrollIcon from './quest-scroll.svg'
 import './quests.css'
 
@@ -14,33 +15,6 @@ function errorText(error: unknown, fallback: string) {
     if (error.status === 422) return 'Check the quest fields and try again.'
   }
   return fallback
-}
-
-function useQuests<T>(
-  load: (signal: AbortSignal) => Promise<T>,
-  onUnauthorized: () => void,
-  fallback: string,
-  revision = 0,
-) {
-  const [state, setState] = useState<{ data?: T; error?: string }>({})
-  const [attempt, setAttempt] = useState(0)
-
-  useEffect(() => {
-    const controller = new AbortController()
-    setState({})
-    load(controller.signal).then(
-      (data) => { if (!controller.signal.aborted) setState({ data }) },
-      (error: unknown) => {
-        if (controller.signal.aborted) return
-        if (error instanceof QuestApiError && error.status === 401) onUnauthorized()
-        else setState({ error: errorText(error, fallback) })
-      },
-    )
-    return () => controller.abort()
-  }, [load, onUnauthorized, fallback, attempt, revision])
-
-  const retry = useCallback(() => setAttempt((previous) => previous + 1), [])
-  return { ...state, retry }
 }
 
 function deadlineLabel(dueAt: string) {
@@ -186,7 +160,7 @@ type Access = { token: string; onUnauthorized: () => void }
 function SelectedQuest({ mode, token, onUnauthorized }: Access & { mode: 'view' | 'edit' }) {
   const { questId = '' } = useParams()
   const load = useCallback((signal: AbortSignal) => getQuest(token, questId, signal), [token, questId])
-  const { data, error, retry } = useQuests(load, onUnauthorized, 'Couldn’t load this quest.')
+  const { data, error, retry } = useQuestRequest(load, onUnauthorized, 'Couldn’t load this quest.', 0, errorText)
   if (error) {
     return <section className="panel quest-editor"><p role="alert">{error}</p><button className="button" onClick={retry}>Try again</button></section>
   }
@@ -199,7 +173,7 @@ function QuestBoard({ token, onUnauthorized, editor, revision }: Access & { edit
   const [completed, setCompleted] = useState(false)
   const [sortByDeadline, setSortByDeadline] = useState(false)
   const load = useCallback((signal: AbortSignal) => listQuests(token, signal), [token])
-  const { data, error, retry } = useQuests(load, onUnauthorized, 'Couldn’t load your quests.', revision)
+  const { data, error, retry } = useQuestRequest(load, onUnauthorized, 'Couldn’t load your quests.', revision, errorText)
   const shown = data?.filter((quest) => Boolean(quest.completed_at) === completed)
   if (sortByDeadline) {
     const date = (quest: Quest) => quest.due_at ? Date.parse(quest.due_at) : Infinity

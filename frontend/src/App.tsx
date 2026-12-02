@@ -11,6 +11,7 @@ import willowTrail from './assets/original-pixel-artwork-willow-trail.svg'
 import { AuthScreen } from './auth/AuthScreen'
 import { signOut, type AccountSession } from './auth/accountApi'
 import { QuestScreens } from './quests/QuestScreens'
+import { QuestlineScreens } from './questlines/QuestlineScreens'
 
 const navigation = [
   { label: 'Dashboard', path: '/', icon: dashboard },
@@ -142,7 +143,7 @@ function Dashboard() {
             <span className="emblem"><img src={spark} alt="" /></span>
             <h2>Plan a goal with AI</h2>
             <p>Turn a goal into steps and deadlines you can edit.</p>
-            <Link className="button button-primary" to="/questlines/new">Generate questline</Link>
+            <Link className="button button-primary" to="/questlines/generate">Generate questline</Link>
           </section>
           <Link to="/questlines" className="panel questline-panel">
             <span className="questline-kicker">Questline progress</span>
@@ -189,8 +190,8 @@ export function App() {
       <Route element={session ? <Layout session={session} onSignOut={clearSession} /> : signInRedirect}>
         <Route index element={<Dashboard />} />
         <Route path="quests/*" element={session && <QuestScreens token={session.token} onUnauthorized={clearSession} />} />
-        <Route path="questlines" element={<RoutePreview title="Questlines" />} />
-        <Route path="questlines/new" element={<RoutePreview title="Generate questline" />} />
+        <Route path="questlines/*" element={session && <QuestlineScreens token={session.token} onUnauthorized={clearSession} />} />
+        <Route path="questlines/generate" element={<RoutePreview title="Generate questline" />} />
         <Route path="achievements" element={<RoutePreview title="Achievements" />} />
         <Route path="journal" element={<RoutePreview title="Adventure journal" />} />
         <Route path="*" element={<RoutePreview title="Page not found" />} />
