@@ -58,6 +58,7 @@ Use the Bearer token from sign-in for all quest requests.
 | GET | `/quests` | List your quests, newest first. Use `limit` (1–100, default 50) and `offset` to page through results. |
 | GET | `/quests/{quest_id}` | View one of your quests. |
 | PATCH | `/quests/{quest_id}` | Edit selected fields on one of your quests. |
+| POST | `/quests/{quest_id}/complete` | Mark one of your quests complete and return the quest and XP totals. |
 | DELETE | `/quests/{quest_id}` | Delete one of your quests and return status 204. |
 
 Creation requires a nonblank `title` and a `difficulty` of `easy`, `medium`,
@@ -84,3 +85,20 @@ To save a reviewed plan, send optional `quest_ids` for existing quests and
 are appended after the existing quests, in the supplied order. A quest already
 assigned to a different questline returns 409. Missing quests and quests
 owned by another account return 404.
+
+## Quest completion and progress
+
+Send the same Bearer token to `POST /quests/{quest_id}/complete`. The request
+does not need a body. The response contains `quest` (including `completed_at`)
+and `progress` (with `total_xp`, `level`, and `next_level_xp`). Repeat
+requests keep the original completion time and add no further XP.
+
+The first completion earns 10 XP for Easy, 25 for Medium, or 50 for Hard.
+Editing or deleting a completed quest does not change earned XP. Accounts
+start at Level 1. Levels 2, 3, and 4 start at 100, 200, and 300 XP, then
+each level requires another 150 XP. `next_level_xp` is the cumulative
+threshold for the next level.
+
+Use `GET /progress` to load the signed-in user's progress without completing
+a quest. The dashboard can combine this with the quest list's completion
+timestamps and the questline list's progress counts.

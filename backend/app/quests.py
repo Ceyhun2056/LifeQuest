@@ -12,7 +12,8 @@ from pydantic import (
 from sqlalchemy import select
 
 from app.auth import Database, get_current_user
-from app.models import Quest, User
+from app.models import Quest, User, UserProgress
+from app.progress import ProgressResponse, award_xp
 
 router = APIRouter(prefix="/quests", tags=["Quests"])
 
@@ -69,6 +70,11 @@ class QuestResponse(BaseModel):
         return value.astimezone(timezone.utc) if value is not None else None
 
 
+class QuestCompletion(BaseModel):
+    quest: QuestResponse
+    progress: ProgressResponse
+
+
 def get_owned_quest(db: Database, user: CurrentUser, quest_id: QuestId, *, lock: bool = False) -> Quest:
     query = select(Quest).where(Quest.id == quest_id, Quest.user_id == user.id)
     quest = db.scalar(query.with_for_update() if lock else query)
@@ -109,6 +115,23 @@ def update_quest(quest_id: QuestId, body: QuestUpdate, db: Database, user: Curre
     for name, value in body.model_dump(exclude_unset=True).items():
         setattr(quest, name, value)
     response = QuestResponse.model_validate(quest)
+    db.commit()
+    return response
+
+
+@router.post("/{quest_id}/complete")
+def complete_quest(quest_id: QuestId, db: Database, user: CurrentUser) -> QuestCompletion:
+    quest = get_owned_quest(db, user, quest_id, lock=True)
+    if quest.completed_at is None:
+        quest.completed_at = datetime.now(timezone.utc)
+        progress = award_xp(db, user.id, quest.difficulty)
+    else:
+        progress = db.get(UserProgress, user.id)
+
+    response = QuestCompletion(
+        quest=QuestResponse.model_validate(quest),
+        progress=ProgressResponse.from_progress(progress),
+    )
     db.commit()
     return response
 
