@@ -8,6 +8,7 @@ from pydantic import BaseModel
 
 from app.auth import router as auth_router
 from app.progress import router as progress_router
+from app.questline_drafts import router as questline_draft_router
 from app.questlines import router as questline_router
 from app.quests import router as quest_router
 
@@ -26,14 +27,15 @@ app.include_router(auth_router)
 app.include_router(quest_router)
 app.include_router(questline_router)
 app.include_router(progress_router)
+app.include_router(questline_draft_router)
 
 
 @app.exception_handler(RequestValidationError)
 async def validation_error(request: Request, error: RequestValidationError):
-    if not request.url.path.startswith("/auth/"):
+    if not request.url.path.startswith(("/auth/", "/ai/")):
         return await request_validation_exception_handler(request, error)
 
-    # Validation errors include rejected input by default. Keep credentials out of responses.
+    # Validation errors include rejected input by default. Keep credentials and AI inputs out of responses.
     detail = [{key: item[key] for key in ("loc", "msg", "type")} for item in error.errors()]
     return JSONResponse(status_code=422, content={"detail": detail})
 
