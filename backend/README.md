@@ -102,3 +102,25 @@ threshold for the next level.
 Use `GET /progress` to load the signed-in user's progress without completing
 a quest. The dashboard can combine this with the quest list's completion
 timestamps and the questline list's progress counts.
+
+## AI questline drafts
+
+Set `GEMINI_API_KEY` in the backend's local `.env` or server environment and
+restart the backend. `GEMINI_MODEL` defaults to `gemini-3.1-flash-lite`.
+The backend sends the submitted goal and planning window to Gemini. Other
+account data stays in LifeQuest.
+
+Send an authenticated `POST /ai/questline-drafts` request with a `goal` (1–1500
+characters) and an optional `target_date` (ISO calendar date, `YYYY-MM-DD`).
+The date must be today or later in UTC. When omitted, Gemini plans within the
+next 14 days. The response contains a suggested `title`, the original `goal`,
+and 1–8 editable `quests`, each with a `title`, `description`, `difficulty`, and
+`due_date` (calendar date). To save the reviewed draft, send it to
+`POST /questlines` with each `due_date` converted to a timezone-aware `due_at`
+using the user's local date and preferred time.
+
+Draft generation writes nothing to the database. Provider failures return
+a retryable service message. Missing configuration returns 503. Accounts,
+quests, and manual questline creation can run without Gemini configuration.
+
+[Gemini structured outputs](https://ai.google.dev/gemini-api/docs/structured-output)
