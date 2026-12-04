@@ -17,7 +17,6 @@ Open the local URL printed by Vite. To check types and build the production bund
 npm run build
 ```
 
-The dashboard uses sample quest data. Checking a quest previews its XP reward. Sign-in and registration are available at `/sign-in` and `/register`. Start the FastAPI backend and apply its migrations before opening those forms. Vite proxies `/auth` to `http://127.0.0.1:8000`. Set `LIFEQUEST_API_ORIGIN` in the environment or a local frontend `.env` file if the backend listens elsewhere. For a deployed frontend, forward same-origin `/auth` requests to FastAPI.
 
 The dashboard and feature routes require sign-in. The frontend keeps the bearer token in memory, so refreshing or closing the tab requires signing in again. Use **Sign out** to revoke the session on the server.
 
@@ -39,3 +38,13 @@ steps. Longer questlines use the list view.
 For deployments, forward same-origin `/api/questlines` requests to FastAPI's
 `/questlines` routes, removing the `/api` prefix. Vite handles this rewrite in
 development and preview.
+
+## Progress dashboard
+
+The dashboard uses the signed-in user's quests, newest questline, and XP.
+Completing a quest saves it immediately and updates the dashboard's progress.
+Run the backend version that includes the `Award quest XP` commit.
+
+For deployments, forward same-origin `/api/progress` requests to FastAPI's
+`/progress` route. The existing `/api/quests` proxy also forwards quest
+completion requests. Vite handles both in development and preview.

@@ -70,6 +70,9 @@
   .board-heading h2 { @apply font-pixel; font-size: 15px; line-height: 1.5; }
   .quest-row { display: grid; grid-template-columns: 25px minmax(0, 1fr) 80px 61px; align-items: center; gap: 16px; min-height: 74px; border-bottom: 1px solid var(--color-rule); padding: 9px 0; }
   .quest-row strong { display: block; font-size: 17px; }
+  .quest-row > div, .questline-panel h2 { min-width: 0; overflow-wrap: anywhere; }
+  .quest-row input:disabled { cursor: default; }
+  .dashboard-quest-title:hover { text-decoration: underline; }
   .quest-row input { width: 25px; height: 25px; accent-color: var(--color-sage); cursor: pointer; }
   .quest-row.done { background: #ecf5e2; }
   .quest-meta, .difficulty, .quest-xp, .active-count, .questline-kicker { @apply font-mono uppercase; font-size: 11px; }

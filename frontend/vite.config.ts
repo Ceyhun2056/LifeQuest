@@ -9,6 +9,7 @@ export default defineConfig(({ mode }) => {
   const proxy = {
     '/auth': target,
     '/api/quests': api,
+    '/api/progress': api,
     '/api/questlines': api,
   }
 
