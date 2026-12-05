@@ -124,3 +124,18 @@ a retryable service message. Missing configuration returns 503. Accounts,
 quests, and manual questline creation can run without Gemini configuration.
 
 [Gemini structured outputs](https://ai.google.dev/gemini-api/docs/structured-output)
+
+## Backend integration tests
+
+From `backend/`, install `requirements.txt` and set
+`LIFEQUEST_TEST_DATABASE_URL` to a local PostgreSQL test database, for example
+`postgresql+psycopg://lifequest:lifequest@localhost:5432/lifequest_test`.
+The test role needs permission to create a schema in that database. The suite
+runs migrations in a temporary schema and removes it when finished. It uses
+simulated Gemini responses and requires no API key.
+
+Run all backend tests with:
+
+```sh
+python -m unittest discover -s tests -v
+```

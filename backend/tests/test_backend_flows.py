@@ -1,0 +1,195 @@
+import json
+import os
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, time, timedelta, timezone
+from threading import Barrier
+from unittest import TestCase
+from unittest.mock import patch
+from uuid import uuid4
+
+import httpx
+from alembic import command
+from alembic.config import Config
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.schema import CreateSchema, DropSchema
+
+from app.main import app
+
+
+class BackendFlowTests(TestCase):
+    @classmethod
+    def setUpClass(cls):
+        url = os.environ.get("LIFEQUEST_TEST_DATABASE_URL")
+        if not url:
+            raise RuntimeError("Set LIFEQUEST_TEST_DATABASE_URL to a local PostgreSQL test database.")
+
+        schema = f"lifequest_test_{uuid4().hex}"
+        admin_engine = create_engine(url)
+        cls.addClassCleanup(admin_engine.dispose)
+
+        def drop_schema():
+            with admin_engine.begin() as connection:
+                connection.execute(DropSchema(schema, cascade=True))
+
+        with admin_engine.begin() as connection:
+            connection.execute(CreateSchema(schema))
+        cls.addClassCleanup(drop_schema)
+
+        engine = create_engine(url, connect_args={"options": f"-csearch_path={schema}"})
+        cls.addClassCleanup(engine.dispose)
+        cls.enterClassContext(patch("app.db.get_engine", return_value=engine))
+        command.upgrade(Config("alembic.ini"), "head")
+
+    def setUp(self):
+        self.client = TestClient(app)
+        self.addCleanup(self.client.close)
+
+    def result(self, response, expected_status):
+        self.assertEqual(response.status_code, expected_status, response.text)
+        return response.json()
+
+    def account(self):
+        credentials = {
+            "email": f"{uuid4().hex}@example.com",
+            "password": "local test fixture password",
+        }
+        account = self.result(self.client.post("/auth/register", json=credentials), 201)
+        self.assertNotIn("password", account)
+        self.assertNotIn("password_hash", account)
+        login = self.result(self.client.post("/auth/login", json=credentials), 200)
+        return account, {"Authorization": f"Bearer {login['access_token']}"}
+
+    def quest(self, headers, title, difficulty="easy"):
+        return self.result(self.client.post(
+            "/quests", headers=headers, json={"title": title, "difficulty": difficulty},
+        ), 201)
+
+    def test_session_requires_login_and_is_revoked_at_logout(self):
+        account, headers = self.account()
+        self.assertEqual(self.client.get("/auth/me").status_code, 401)
+        self.assertEqual(self.result(self.client.get("/auth/me", headers=headers), 200), account)
+        self.assertEqual(self.client.post("/auth/logout", headers=headers).status_code, 204)
+        self.assertEqual(self.client.get("/auth/me", headers=headers).status_code, 401)
+        self.assertEqual(self.client.get("/quests", headers=headers).status_code, 401)
+
+    def test_quest_crud_and_owner_isolation(self):
+        _, owner = self.account()
+        _, other = self.account()
+        quest = self.quest(owner, "Read the textbook")
+        path = f"/quests/{quest['id']}"
+
+        self.assertEqual(self.result(self.client.get("/quests", headers=other), 200), [])
+        self.assertEqual(self.client.get(path, headers=other).status_code, 404)
+        self.assertEqual(self.client.patch(path, headers=other, json={"title": "Other title"}).status_code, 404)
+        self.assertEqual(self.client.delete(path, headers=other).status_code, 404)
+        edited = self.result(self.client.patch(path, headers=owner, json={"title": "Read chapter 3"}), 200)
+        self.assertEqual(edited["title"], "Read chapter 3")
+        self.assertEqual(self.client.delete(path, headers=owner).status_code, 204)
+        self.assertEqual(self.client.get(path, headers=owner).status_code, 404)
+
+    def test_questline_membership_is_ordered_and_detached_on_delete(self):
+        _, owner = self.account()
+        _, other = self.account()
+        first = self.quest(owner, "Read notes")["id"]
+        second = self.quest(owner, "Practice")["id"]
+        line = self.result(self.client.post(
+            "/questlines", headers=owner, json={"title": "Study plan", "quest_ids": [first, second]},
+        ), 201)
+        path = f"/questlines/{line['id']}"
+        self.assertEqual(self.client.get(path, headers=other).status_code, 404)
+        swapped = self.result(self.client.put(
+            f"{path}/quests", headers=owner, json={"quest_ids": [second, first]},
+        ), 200)
+        self.assertEqual([quest["id"] for quest in swapped["quests"]], [second, first])
+        self.assertEqual(self.client.delete(path, headers=owner).status_code, 204)
+        for quest_id in (first, second):
+            quest = self.result(self.client.get(f"/quests/{quest_id}", headers=owner), 200)
+            self.assertIsNone(quest["questline_id"])
+            self.assertIsNone(quest["position"])
+
+    def test_completion_awards_xp_once_and_updates_questline(self):
+        _, owner = self.account()
+        _, other = self.account()
+        quest = self.quest(owner, "Finish practice", "hard")
+        quest_id = quest["id"]
+        line = self.result(self.client.post(
+            "/questlines", headers=owner, json={"title": "Exam review", "quest_ids": [quest_id]},
+        ), 201)
+        path = f"/quests/{quest_id}/complete"
+        self.assertEqual(self.client.post(path, headers=other).status_code, 404)
+        barrier = Barrier(2)
+
+        def complete():
+            barrier.wait(timeout=5)
+            return self.client.post(path, headers=owner)
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            first = pool.submit(complete)
+            second = pool.submit(complete)
+            results = [self.result(response.result(timeout=10), 200) for response in (first, second)]
+
+        self.assertEqual(results[0], results[1])
+        self.assertIsNotNone(results[0]["quest"]["completed_at"])
+        self.assertEqual(results[0]["progress"]["total_xp"], 50)
+        next_quest = self.quest(owner, "Complete mock exam", "hard")["id"]
+        leveled = self.result(self.client.post(f"/quests/{next_quest}/complete", headers=owner), 200)
+        expected = {"total_xp": 100, "level": 2, "next_level_xp": 200}
+        self.assertEqual(leveled["progress"], expected)
+        self.assertEqual(self.result(self.client.get("/progress", headers=owner), 200), expected)
+        line = self.result(self.client.get(f"/questlines/{line['id']}", headers=owner), 200)
+        self.assertEqual(line["completed_quests"], 1)
+
+    def test_generated_draft_is_only_persisted_when_saved(self):
+        _, headers = self.account()
+        due = datetime.now(timezone.utc).date() + timedelta(days=2)
+        draft = {"title": "Statistics practice", "quests": [{
+            "title": "Review distributions",
+            "description": "Summarize the notes.",
+            "difficulty": "easy",
+            "due_date": due.isoformat(),
+        }]}
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "test-placeholder", "GEMINI_MODEL": "test-model"}):
+            with patch("app.questline_drafts.httpx.post", return_value=self.gemini_reply(draft)):
+                result = self.result(self.client.post(
+                    "/ai/questline-drafts", headers=headers, json={"goal": "Prepare for the exam"},
+                ), 200)
+        self.assertEqual(result["quests"], draft["quests"])
+        self.assertEqual(self.result(self.client.get("/questlines", headers=headers), 200), [])
+        self.assertEqual(self.result(self.client.get("/quests", headers=headers), 200), [])
+
+        step = result["quests"][0]
+        step.pop("due_date")
+        step["due_at"] = datetime.combine(due, time(17), timezone.utc).isoformat()
+        step["title"] = "Review normal distributions"
+        saved = self.result(self.client.post("/questlines", headers=headers, json=result), 201)
+        self.assertEqual(saved["quests"][0]["title"], step["title"])
+        self.assertEqual(saved["completed_quests"], 0)
+
+    def test_draft_rejects_bad_input_and_handles_provider_failures(self):
+        _, headers = self.account()
+        path = "/ai/questline-drafts"
+        body = {"goal": "Prepare for the exam"}
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "test-placeholder", "GEMINI_MODEL": "test-model"}):
+            with patch("app.questline_drafts.httpx.post") as provider:
+                self.assertEqual(self.client.post(path, json=body).status_code, 401)
+                self.assertEqual(self.client.post(path, headers=headers, json={
+                    **body, "target_date": "2000-01-01",
+                }).status_code, 422)
+                provider.assert_not_called()
+
+                provider.return_value = self.gemini_reply({"title": "Invalid", "quests": []})
+                self.assertEqual(self.client.post(path, headers=headers, json=body).status_code, 502)
+                provider.side_effect = httpx.ReadTimeout("test provider timeout")
+                self.assertEqual(self.client.post(path, headers=headers, json=body).status_code, 504)
+        self.assertEqual(self.result(self.client.get("/questlines", headers=headers), 200), [])
+
+    @staticmethod
+    def gemini_reply(draft):
+        return httpx.Response(
+            200,
+            request=httpx.Request("POST", "https://generativelanguage.googleapis.com"),
+            json={"candidates": [{"finishReason": "STOP", "content": {
+                "parts": [{"text": json.dumps(draft)}],
+            }}]},
+        )
