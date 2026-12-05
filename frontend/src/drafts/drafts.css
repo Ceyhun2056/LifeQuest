@@ -1,0 +1,31 @@
+.draft-heading { flex-wrap: wrap; }
+.draft-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: start; gap: 26px; }
+.draft-card, .draft-examples { padding: 16px; }
+.draft-card h2 { font: 14px / 1.6 var(--font-pixel); margin-bottom: 7px; }
+.draft-goal-fields, .draft-review-fields { min-width: 0; display: grid; gap: 20px; }
+.draft-date-field { max-width: 330px; }
+.draft-card > .quest-actions { margin-top: 18px; }
+.draft-examples { display: grid; gap: 13px; background: var(--color-lavender); }
+.draft-examples h2 { font-size: 21px; font-weight: 700; }
+.draft-examples p { color: var(--color-muted); }
+.draft-title-field { max-width: 680px; }
+.draft-step { display: grid; grid-template-columns: auto minmax(150px, 2.3fr) minmax(120px, 1fr) minmax(90px, .9fr) auto; gap: 16px; align-items: end; padding: 14px; }
+.draft-step label { min-width: 0; }
+.draft-step select { display: block; width: 100%; min-width: 0; margin-top: 6px; padding: 8px 10px; border: 2px solid var(--color-ink); background: #fffcf4; font-size: 14px; font-weight: 400; }
+.draft-number { align-self: center; display: grid; place-items: center; width: 33px; height: 33px; background: var(--color-gold); border: 2px solid #aa8041; font: 11px var(--font-pixel); }
+.draft-description { grid-column: 2 / -1; font-size: 13px; }
+.draft-description summary { cursor: pointer; }
+.draft-description label { display: block; margin-top: 8px; }
+.draft-error, .draft-status { padding: 10px 14px; border: 2px solid; }
+.draft-error { color: #86394d; background: #f5dfe1; }
+.draft-status { background: var(--color-lavender); }
+.draft-heading button:disabled, .draft-card button:disabled, .draft-examples button:disabled { opacity: .65; }
+@media (max-width: 1000px) {
+  .draft-step { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .draft-step > label:first-of-type { grid-column: span 2; }
+  .draft-description { grid-column: 1 / -1; }
+}
+@media (max-width: 760px) {
+  .draft-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .draft-heading p { display: block; }
+}

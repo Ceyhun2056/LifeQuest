@@ -1,4 +1,4 @@
-import { QuestApiError, type Quest } from '../quests/questApi'
+import { QuestApiError, type Quest, type QuestFields } from '../quests/questApi'
 
 export type QuestlineFields = { title: string; goal: string | null }
 export type Questline = QuestlineFields & { id: number; total_quests: number; completed_quests: number }
@@ -29,11 +29,11 @@ export async function getQuestline(token: string, id: string, signal: AbortSigna
   return (await request(token, `/${id}`, { signal })).json()
 }
 
-export async function createQuestline(token: string, fields: QuestlineFields, questIds: number[]): Promise<QuestlineDetail> {
+export async function createQuestline(token: string, fields: QuestlineFields, questIds: number[], quests?: QuestFields[]): Promise<QuestlineDetail> {
   const response = await request(token, '', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ...fields, quest_ids: questIds }),
+    body: JSON.stringify({ ...fields, quest_ids: questIds, quests }),
   })
   return response.json()
 }
