@@ -11,9 +11,11 @@ export default defineConfig(({ mode }) => {
     '/api/quests': api,
     '/api/progress': api,
     '/api/questlines': api,
+    '/api/ai': api,
   }
 
   return {
+    define: { __LIVE_DRAFTS__: JSON.stringify(env.LIFEQUEST_LIVE_DRAFTS === 'true') },
     plugins: [react(), tailwindcss()],
     server: { proxy },
     preview: { proxy },

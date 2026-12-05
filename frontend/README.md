@@ -48,3 +48,15 @@ Run the backend version that includes the `Award quest XP` commit.
 For deployments, forward same-origin `/api/progress` requests to FastAPI's
 `/progress` route. The existing `/api/quests` proxy also forwards quest
 completion requests. Vite handles both in development and preview.
+
+## Questline drafts
+
+Open **Questlines → Generate with AI** to review a clearly labeled sample
+draft. Edit its title, deadlines, and difficulties, add or remove steps, and
+select **Save questline** to store it using the existing questline API.
+The editor saves date-only deadlines at 11:59 PM in the browser's time zone.
+
+The frontend has an optional live draft mode for eligible deployments.
+It is off by default. The live request uses the same-origin
+`/api/ai/questline-drafts` path, which Vite rewrites to FastAPI's
+`/ai/questline-drafts` route. The Gemini key belongs in the backend.

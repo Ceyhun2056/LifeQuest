@@ -10,6 +10,7 @@ import trailkeeper from './assets/original-sprite-trailkeeper.svg'
 import { AuthScreen } from './auth/AuthScreen'
 import { signOut, type AccountSession } from './auth/accountApi'
 import { QuestScreens } from './quests/QuestScreens'
+import { DraftEditor } from './drafts/DraftEditor'
 import { QuestlineScreens } from './questlines/QuestlineScreens'
 import { DashboardContent } from './dashboard/DashboardContent'
 
@@ -131,7 +132,7 @@ export function App() {
         <Route index element={session && <Dashboard token={session.token} onUnauthorized={clearSession} />} />
         <Route path="quests/*" element={session && <QuestScreens token={session.token} onUnauthorized={clearSession} />} />
         <Route path="questlines/*" element={session && <QuestlineScreens token={session.token} onUnauthorized={clearSession} />} />
-        <Route path="questlines/generate" element={<RoutePreview title="Generate questline" />} />
+        <Route path="questlines/generate" element={session && <DraftEditor token={session.token} onUnauthorized={clearSession} />} />
         <Route path="achievements" element={<RoutePreview title="Achievements" />} />
         <Route path="journal" element={<RoutePreview title="Adventure journal" />} />
         <Route path="*" element={<RoutePreview title="Page not found" />} />
