@@ -6,24 +6,18 @@ import map from './assets/pixel-icon-map.svg'
 import quest from './assets/pixel-icon-quest.svg'
 import spark from './assets/pixel-icon-spark.svg'
 import trailkeeper from './assets/original-sprite-trailkeeper.svg'
-import willowTrail from './assets/original-pixel-artwork-willow-trail.svg'
 
 import { AuthScreen } from './auth/AuthScreen'
 import { signOut, type AccountSession } from './auth/accountApi'
 import { QuestScreens } from './quests/QuestScreens'
 import { QuestlineScreens } from './questlines/QuestlineScreens'
+import { DashboardContent } from './dashboard/DashboardContent'
 
 const navigation = [
   { label: 'Dashboard', path: '/', icon: dashboard },
   { label: 'Quests', path: '/quests', icon: quest },
   { label: 'Questlines', path: '/questlines', icon: map },
   { label: 'Achievements', path: '/achievements', icon: badge },
-]
-
-const previewQuests = [
-  { id: 'report', title: 'Outline the software engineering report', due: 'Today · 6:00 PM', difficulty: 'Medium', xp: 25 },
-  { id: 'practice', title: 'Solve mixed practice problems', due: 'Overdue · Nov 23', difficulty: 'Easy', xp: 10 },
-  { id: 'schema', title: 'Build the database schema', due: 'Nov 26', difficulty: 'Hard', xp: 50 },
 ]
 
 function Brand() {
@@ -94,66 +88,12 @@ function ScreenTitle({ title, description, action }: { title: string; descriptio
   )
 }
 
-function Meter({ label, value, max }: { label: string; value: number; max: number }) {
-  return <progress className="meter" aria-label={label} value={value} max={max} />
-}
-
-function Dashboard() {
-  const [completed, setCompleted] = useState<string[]>([])
-  const earnedXp = previewQuests.filter(({ id }) => completed.includes(id)).reduce((sum, { xp }) => sum + xp, 0)
-  const xp = 320 + earnedXp
-
-  function toggleQuest(id: string) {
-    setCompleted((previous) => previous.includes(id) ? previous.filter((item) => item !== id) : [...previous, id])
-  }
-
+function Dashboard({ token, onUnauthorized }: { token: string; onUnauthorized: () => void }) {
   return (
     <>
       <ScreenTitle title="Dashboard" description="Keep track of your quests and character progress."
         action={<Link className="button button-primary desktop-action" to="/quests/new">+ New quest</Link>} />
-      <section className="hero panel" aria-label="Character progress">
-        <div className="hero-stats">
-          <h2>Level 4</h2>
-          <p className="character-name">Trailkeeper</p>
-          <p className="hero-xp" aria-live="polite">{xp} / 450 XP</p>
-          <Meter label="XP toward level 5" value={xp} max={450} />
-          <p className="hero-caption">{450 - xp} XP to Level 5</p>
-        </div>
-        <figure className="trail-scene">
-          <img src={willowTrail} alt="Trailkeeper and a companion on a pixel-art forest trail" />
-          <figcaption>Willow Trail</figcaption>
-        </figure>
-      </section>
-      <div className="dashboard-grid">
-        <section className="panel quest-board" aria-labelledby="quest-board-title">
-          <div className="board-heading"><h2 id="quest-board-title">Quest board</h2><Link className="button" to="/quests">View all</Link></div>
-          <ul className="quest-list">
-            {previewQuests.map(({ id, title, due, difficulty, xp }) => (
-              <li key={id} className={completed.includes(id) ? 'quest-row done' : 'quest-row'}>
-                <input aria-label={`Mark "${title}" complete`} type="checkbox" checked={completed.includes(id)} onChange={() => toggleQuest(id)} />
-                <div><strong>{title}</strong><span className="quest-meta">{due}<span className="mobile-difficulty"> · {difficulty}</span></span></div>
-                <span className="difficulty">{difficulty}</span><span className="quest-xp">+{xp} XP</span>
-              </li>
-            ))}
-          </ul>
-          <p className="active-count">{previewQuests.length - completed.length} active quests</p>
-        </section>
-        <div className="dash-side">
-          <section className="panel ai-panel">
-            <span className="emblem"><img src={spark} alt="" /></span>
-            <h2>Plan a goal with AI</h2>
-            <p>Turn a goal into steps and deadlines you can edit.</p>
-            <Link className="button button-primary" to="/questlines/generate">Generate questline</Link>
-          </section>
-          <Link to="/questlines" className="panel questline-panel">
-            <span className="questline-kicker">Questline progress</span>
-            <h2>Prepare for Statistics</h2>
-            <Meter label="Questline progress" value={3} max={5} />
-            <p>3 of 5 quests complete</p>
-          </Link>
-        </div>
-      </div>
-      <Link className="button journal-link" to="/journal">Open adventure journal</Link>
+      <DashboardContent token={token} onUnauthorized={onUnauthorized} />
     </>
   )
 }
@@ -188,7 +128,7 @@ export function App() {
       <Route path="sign-in" element={session ? <Navigate to={signedInPath} replace /> : <AuthScreen key="sign-in" onSignIn={setSession} />} />
       <Route path="register" element={session ? <Navigate to="/" replace /> : <AuthScreen key="register" registration onSignIn={setSession} />} />
       <Route element={session ? <Layout session={session} onSignOut={clearSession} /> : signInRedirect}>
-        <Route index element={<Dashboard />} />
+        <Route index element={session && <Dashboard token={session.token} onUnauthorized={clearSession} />} />
         <Route path="quests/*" element={session && <QuestScreens token={session.token} onUnauthorized={clearSession} />} />
         <Route path="questlines/*" element={session && <QuestlineScreens token={session.token} onUnauthorized={clearSession} />} />
         <Route path="questlines/generate" element={<RoutePreview title="Generate questline" />} />

@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { deleteQuest, getQuest, listQuests, QuestApiError, saveQuest, type Difficulty, type Quest, type QuestFields } from './questApi'
+import { deadlineLabel, rewards } from './questPresentation'
 import { useQuestRequest } from './useQuestRequest'
 import scrollIcon from './quest-scroll.svg'
 import './quests.css'
 
-const rewards = { easy: 10, medium: 25, hard: 50 }
 const difficulties: Difficulty[] = ['easy', 'medium', 'hard']
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
@@ -15,13 +15,6 @@ function errorText(error: unknown, fallback: string) {
     if (error.status === 422) return 'Check the quest fields and try again.'
   }
   return fallback
-}
-
-function deadlineLabel(dueAt: string) {
-  const due = new Date(dueAt)
-  if (due.getTime() < Date.now()) return 'Overdue'
-  if (due.toDateString() === new Date().toDateString()) return 'Due today'
-  return 'Upcoming'
 }
 
 function localDeadline(dueAt: string) {

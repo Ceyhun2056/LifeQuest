@@ -1,3 +1,5 @@
+import type { Progress } from '../dashboard/progressApi'
+
 export type Difficulty = 'easy' | 'medium' | 'hard'
 
 export type QuestFields = {
@@ -50,4 +52,8 @@ export async function saveQuest(token: string, fields: QuestFields | Partial<Que
 
 export async function deleteQuest(token: string, id: number): Promise<void> {
   await request(token, `/${id}`, { method: 'DELETE' })
+}
+
+export async function completeQuest(token: string, id: number): Promise<{ quest: Quest; progress: Progress }> {
+  return (await request(token, `/${id}/complete`, { method: 'POST' })).json()
 }
