@@ -13,7 +13,7 @@ from sqlalchemy import select
 
 from app.auth import Database, get_current_user
 from app.models import Quest, User, UserProgress
-from app.progress import ProgressResponse, award_xp
+from app.progress import ProgressResponse, record_quest_completion
 
 router = APIRouter(prefix="/quests", tags=["Quests"])
 
@@ -124,7 +124,7 @@ def complete_quest(quest_id: QuestId, db: Database, user: CurrentUser) -> QuestC
     quest = get_owned_quest(db, user, quest_id, lock=True)
     if quest.completed_at is None:
         quest.completed_at = datetime.now(timezone.utc)
-        progress = award_xp(db, user.id, quest.difficulty)
+        progress = record_quest_completion(db, user.id, quest.difficulty)
     else:
         progress = db.get(UserProgress, user.id)
 

@@ -103,6 +103,23 @@ Use `GET /progress` to load the signed-in user's progress without completing
 a quest. The dashboard can combine this with the quest list's completion
 timestamps and the questline list's progress counts.
 
+## Achievements
+
+Run `python -m alembic upgrade head`, then call `GET /achievements` with an
+account Bearer token. It returns each badge's `id`, `title`, `description`,
+and `earned` status for the signed-in user.
+
+| ID | Badge | Milestone |
+| --- | --- | --- |
+| `first-quest` | First Quest | Complete one quest. |
+| `trailblazer` | Trailblazer | Earn 250 total XP. |
+| `questmaster` | Questmaster | Complete 15 quests. |
+
+Each quest counts once. Deleting a completed quest preserves earned XP and
+achievement progress. When upgrading an existing database, the count starts
+from completed quests still in the database. Previously earned XP still
+qualifies for First Quest and Trailblazer.
+
 ## AI questline drafts
 
 Set `GEMINI_API_KEY` in the backend's local `.env` or server environment and
