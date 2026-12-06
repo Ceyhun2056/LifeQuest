@@ -60,3 +60,30 @@ The frontend has an optional live draft mode for eligible deployments.
 It is off by default. The live request uses the same-origin
 `/api/ai/questline-drafts` path, which Vite rewrites to FastAPI's
 `/ai/questline-drafts` route. The Gemini key belongs in the backend.
+
+## Browser tests
+
+Start FastAPI with a disposable PostgreSQL database and run migrations as
+described in the backend README. Use a test database because these journeys
+create accounts and saved quests. The tests use the sample draft and need no
+Gemini key.
+
+From `frontend/`, run:
+
+```sh
+npm ci
+npx playwright install chromium
+npm run test:e2e
+```
+
+Playwright starts Vite on port 5177. FastAPI defaults to
+`http://127.0.0.1:8000`. Set `LIFEQUEST_API_ORIGIN` before running the tests
+if your local FastAPI server uses a different port.
+
+### Demo walkthrough
+
+1. Register a test account and sign in.
+2. Create a Hard quest, edit its title, and add it to a questline.
+3. Complete it from the dashboard and show the 50 XP award and questline progress.
+4. Sign out and back in to verify the XP and completed quest persist.
+5. Open the sample draft, edit its steps, and save it as a new questline.
