@@ -72,11 +72,13 @@ class UserProgress(Base):
     __table_args__ = (
         CheckConstraint("total_xp >= 0", name="ck_user_progress_nonnegative_xp"),
         CheckConstraint("level >= 1", name="ck_user_progress_positive_level"),
+        CheckConstraint("completed_quests >= 0", name="ck_user_progress_nonnegative_completed_quests"),
     )
 
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     total_xp: Mapped[int] = mapped_column(server_default="0")
     level: Mapped[int] = mapped_column(server_default="1")
+    completed_quests: Mapped[int] = mapped_column(server_default="0")
 
 
 class AccountSession(Base):

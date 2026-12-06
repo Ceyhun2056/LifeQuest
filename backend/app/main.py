@@ -6,6 +6,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from app.achievements import router as achievements_router
 from app.auth import router as auth_router
 from app.progress import router as progress_router
 from app.questline_drafts import router as questline_draft_router
@@ -27,6 +28,7 @@ app.include_router(auth_router)
 app.include_router(quest_router)
 app.include_router(questline_router)
 app.include_router(progress_router)
+app.include_router(achievements_router)
 app.include_router(questline_draft_router)
 
 

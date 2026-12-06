@@ -140,6 +140,39 @@ class BackendFlowTests(TestCase):
         line = self.result(self.client.get(f"/questlines/{line['id']}", headers=owner), 200)
         self.assertEqual(line["completed_quests"], 1)
 
+    def test_achievement_milestones_are_private_and_survive_quest_deletion(self):
+        _, owner = self.account()
+        _, other = self.account()
+        self.assertEqual(self.client.get("/achievements").status_code, 401)
+
+        def earned(headers):
+            badges = self.result(self.client.get("/achievements", headers=headers), 200)
+            self.assertEqual(len(badges), 3)
+            return {badge["id"] for badge in badges if badge["earned"]}
+
+        self.assertEqual(earned(owner), set())
+
+        first = self.quest(owner, "First milestone", "hard")["id"]
+        path = f"/quests/{first}/complete"
+        self.result(self.client.post(path, headers=owner), 200)
+        self.result(self.client.post(path, headers=owner), 200)
+        self.assertEqual(earned(owner), {"first-quest"})
+        self.assertEqual(self.client.delete(f"/quests/{first}", headers=owner).status_code, 204)
+
+        for index in range(2, 16):
+            difficulty = "hard" if index <= 5 else "easy"
+            quest_id = self.quest(owner, f"Milestone quest {index}", difficulty)["id"]
+            self.result(self.client.post(f"/quests/{quest_id}/complete", headers=owner), 200)
+            if index in (4, 5, 14):
+                expected = {"first-quest"} if index == 4 else {"first-quest", "trailblazer"}
+                self.assertEqual(earned(owner), expected)
+
+        all_badges = {"first-quest", "trailblazer", "questmaster"}
+        self.assertEqual(earned(owner), all_badges)
+        self.assertEqual(self.client.delete(f"/quests/{quest_id}", headers=owner).status_code, 204)
+        self.assertEqual(earned(owner), all_badges)
+        self.assertEqual(earned(other), set())
+
     def test_generated_draft_is_only_persisted_when_saved(self):
         _, headers = self.account()
         due = datetime.now(timezone.utc).date() + timedelta(days=2)

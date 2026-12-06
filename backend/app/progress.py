@@ -32,11 +32,12 @@ class ProgressResponse(BaseModel):
         return cls(total_xp=total_xp, level=level, next_level_xp=next_level_xp)
 
 
-def award_xp(db: Database, user_id: int, difficulty: str) -> UserProgress:
+def record_quest_completion(db: Database, user_id: int, difficulty: str) -> UserProgress:
     # Accounts created before progress was initialized can still earn XP.
     db.execute(insert(UserProgress).values(user_id=user_id).on_conflict_do_nothing())
     progress = db.scalars(select(UserProgress).where(UserProgress.user_id == user_id).with_for_update()).one()
     progress.total_xp += QUEST_XP[difficulty]
+    progress.completed_quests += 1
     progress.level = level_for_xp(progress.total_xp)
     return progress
 
