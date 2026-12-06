@@ -149,7 +149,7 @@ class BackendFlowTests(TestCase):
             "difficulty": "easy",
             "due_date": due.isoformat(),
         }]}
-        with patch.dict(os.environ, {"GEMINI_API_KEY": "test-placeholder", "GEMINI_MODEL": "test-model"}):
+        with patch.dict(os.environ, {"DRAFT_PROVIDER": "gemini", "GEMINI_API_KEY": "test-placeholder", "GEMINI_MODEL": "test-model"}):
             with patch("app.questline_drafts.httpx.post", return_value=self.gemini_reply(draft)):
                 result = self.result(self.client.post(
                     "/ai/questline-drafts", headers=headers, json={"goal": "Prepare for the exam"},
@@ -170,7 +170,7 @@ class BackendFlowTests(TestCase):
         _, headers = self.account()
         path = "/ai/questline-drafts"
         body = {"goal": "Prepare for the exam"}
-        with patch.dict(os.environ, {"GEMINI_API_KEY": "test-placeholder", "GEMINI_MODEL": "test-model"}):
+        with patch.dict(os.environ, {"DRAFT_PROVIDER": "gemini", "GEMINI_API_KEY": "test-placeholder", "GEMINI_MODEL": "test-model"}):
             with patch("app.questline_drafts.httpx.post") as provider:
                 self.assertEqual(self.client.post(path, json=body).status_code, 401)
                 self.assertEqual(self.client.post(path, headers=headers, json={
@@ -182,6 +182,46 @@ class BackendFlowTests(TestCase):
                 self.assertEqual(self.client.post(path, headers=headers, json=body).status_code, 502)
                 provider.side_effect = httpx.ReadTimeout("test provider timeout")
                 self.assertEqual(self.client.post(path, headers=headers, json=body).status_code, 504)
+        self.assertEqual(self.result(self.client.get("/questlines", headers=headers), 200), [])
+
+    def test_local_draft_sends_goal_and_validates_response(self):
+        _, headers = self.account()
+        path = "/ai/questline-drafts"
+        goal = "Prepare a Java dispatcher demo"
+        due = (datetime.now(timezone.utc).date() + timedelta(days=2)).isoformat()
+        draft = {"title": "Java demo", "quests": [{
+            "title": "Rehearse a delivery scenario",
+            "description": "Demonstrate a regular and emergency delivery.",
+            "difficulty": "easy",
+            "due_date": due,
+        }]}
+        endpoint = "http://127.0.0.1:11434/api/generate"
+        request = httpx.Request("POST", endpoint)
+
+        with patch.dict(os.environ, {"DRAFT_PROVIDER": "ollama", "OLLAMA_MODEL": "qwen2.5:3b"}):
+            with patch("app.questline_drafts.httpx.post") as provider:
+                provider.return_value = httpx.Response(200, request=request, json={
+                    "done": True, "done_reason": "stop", "response": json.dumps(draft),
+                })
+                result = self.result(self.client.post(path, headers=headers, json={
+                    "goal": goal, "target_date": due,
+                }), 200)
+                self.assertEqual(result, {"goal": goal, **draft})
+                args, kwargs = provider.call_args
+                self.assertEqual(args, (endpoint,))
+                self.assertEqual(kwargs["json"]["model"], "qwen2.5:3b")
+                self.assertEqual(json.loads(kwargs["json"]["prompt"])["goal"], goal)
+                self.assertEqual(json.loads(kwargs["json"]["prompt"])["latest_due_date"], due)
+                self.assertFalse(kwargs["json"]["stream"])
+                self.assertEqual(kwargs["json"]["format"]["type"], "object")
+
+                provider.return_value = httpx.Response(200, request=request, json={
+                    "done": True, "done_reason": "length", "response": json.dumps(draft),
+                })
+                self.assertEqual(self.client.post(path, headers=headers, json={"goal": goal}).status_code, 502)
+                provider.return_value = httpx.Response(404, request=request)
+                self.assertEqual(self.client.post(path, headers=headers, json={"goal": goal}).status_code, 503)
+
         self.assertEqual(self.result(self.client.get("/questlines", headers=headers), 200), [])
 
     @staticmethod

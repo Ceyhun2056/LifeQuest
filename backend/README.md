@@ -105,6 +105,25 @@ timestamps and the questline list's progress counts.
 
 ## AI questline drafts
 
+### Local generation with Ollama
+
+Install [Ollama](https://ollama.com/download), start it on the backend machine,
+and download a local model with `ollama pull qwen2.5:3b`. Set these values in
+`backend/.env` and restart FastAPI:
+
+```dotenv
+DRAFT_PROVIDER=ollama
+OLLAMA_MODEL=qwen2.5:3b
+```
+
+The backend connects to Ollama at `127.0.0.1:11434`. Leave
+`GEMINI_API_KEY` empty for this setup. Add `LIFEQUEST_LIVE_DRAFTS=true` to
+`frontend/.env.local`, preserve any existing `LIFEQUEST_API_ORIGIN` setting,
+and restart Vite. Open **Questlines → Generate with AI**, enter a new goal,
+and click **Generate draft**. Review the result, then save it to PostgreSQL.
+
+### Existing Gemini configuration
+
 Set `GEMINI_API_KEY` in the backend's local `.env` or server environment and
 restart the backend. `GEMINI_MODEL` defaults to `gemini-3.1-flash-lite`.
 The backend sends the submitted goal and planning window to Gemini. Other
@@ -112,7 +131,7 @@ account data stays in LifeQuest.
 
 Send an authenticated `POST /ai/questline-drafts` request with a `goal` (1–1500
 characters) and an optional `target_date` (ISO calendar date, `YYYY-MM-DD`).
-The date must be today or later in UTC. When omitted, Gemini plans within the
+The date must be today or later in UTC. When omitted, the provider plans within the
 next 14 days. The response contains a suggested `title`, the original `goal`,
 and 1–8 editable `quests`, each with a `title`, `description`, `difficulty`, and
 `due_date` (calendar date). To save the reviewed draft, send it to
@@ -121,7 +140,7 @@ using the user's local date and preferred time.
 
 Draft generation writes nothing to the database. Provider failures return
 a retryable service message. Missing configuration returns 503. Accounts,
-quests, and manual questline creation can run without Gemini configuration.
+quests, and manual questline creation can run without model configuration.
 
 [Gemini structured outputs](https://ai.google.dev/gemini-api/docs/structured-output)
 
@@ -132,7 +151,7 @@ From `backend/`, install `requirements.txt` and set
 `postgresql+psycopg://lifequest:lifequest@localhost:5432/lifequest_test`.
 The test role needs permission to create a schema in that database. The suite
 runs migrations in a temporary schema and removes it when finished. It uses
-simulated Gemini responses and requires no API key.
+simulated provider responses and requires no API key.
 
 Run all backend tests with:
 
