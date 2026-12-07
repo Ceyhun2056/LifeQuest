@@ -1,0 +1,18 @@
+.achievement-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; }
+.achievement-card { display: flex; flex-direction: column; align-items: flex-start; min-height: 225px; padding: 17px 18px 20px; overflow-wrap: anywhere; }
+.achievement-icon { display: grid; place-items: center; width: 64px; height: 64px; border: 2px solid #9a8061; border-radius: 2px; background: var(--color-lavender); }
+.achievement-icon img { image-rendering: pixelated; }
+.achievement-card[data-achievement="first-quest"] .achievement-icon { background: #ffe6ae; }
+.achievement-card[data-achievement="trailblazer"] .achievement-icon { background: var(--color-mint); }
+.achievement-card[data-achievement="questmaster"] .achievement-icon { background: #e8daeb; }
+.achievement-card h2 { margin-top: 14px; font-size: 22px; font-weight: 700; }
+.achievement-card p { margin-block: 3px 18px; color: var(--color-muted); font-size: 14px; }
+.achievement-status { display: grid; place-items: center; min-width: 81px; min-height: 25px; margin-top: auto; padding-inline: 8px; border-radius: 2px; background: #f5e4bc; color: #724e2f; font: 700 11px var(--font-mono); text-transform: uppercase; }
+.achievement-status.is-earned { background: var(--color-mint); color: var(--color-sage); }
+@media (max-width: 1080px) {
+  .achievement-grid { gap: 18px; }
+}
+@media (max-width: 760px) {
+  .achievement-grid { grid-template-columns: 1fr; }
+  .achievement-card { min-height: auto; }
+}
