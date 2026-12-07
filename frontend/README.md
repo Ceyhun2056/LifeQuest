@@ -87,3 +87,10 @@ if your local FastAPI server uses a different port.
 3. Complete it from the dashboard and show the 50 XP award and questline progress.
 4. Sign out and back in to verify the XP and completed quest persist.
 5. Open the sample draft, edit its steps, and save it as a new questline.
+
+## Achievements
+
+The Achievements page shows the signed-in account's earned and locked badges.
+It requires the `Add achievement unlocks` backend commit and its database
+migration. When deploying, forward same-origin `/api/achievements` to
+FastAPI's `/achievements` route. Vite handles the rewrite locally.

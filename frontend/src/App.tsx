@@ -7,6 +7,7 @@ import quest from './assets/pixel-icon-quest.svg'
 import spark from './assets/pixel-icon-spark.svg'
 import trailkeeper from './assets/original-sprite-trailkeeper.svg'
 
+import { AchievementCards } from './achievements/AchievementCards'
 import { AuthScreen } from './auth/AuthScreen'
 import { signOut, type AccountSession } from './auth/accountApi'
 import { QuestScreens } from './quests/QuestScreens'
@@ -133,7 +134,10 @@ export function App() {
         <Route path="quests/*" element={session && <QuestScreens token={session.token} onUnauthorized={clearSession} />} />
         <Route path="questlines/*" element={session && <QuestlineScreens token={session.token} onUnauthorized={clearSession} />} />
         <Route path="questlines/generate" element={session && <DraftEditor token={session.token} onUnauthorized={clearSession} />} />
-        <Route path="achievements" element={<RoutePreview title="Achievements" />} />
+        <Route path="achievements" element={session && <>
+          <ScreenTitle title="Achievements" description="Milestones unlocked by completing quests and earning XP." />
+          <AchievementCards token={session.token} onUnauthorized={clearSession} />
+        </>} />
         <Route path="journal" element={<RoutePreview title="Adventure journal" />} />
         <Route path="*" element={<RoutePreview title="Page not found" />} />
       </Route>
