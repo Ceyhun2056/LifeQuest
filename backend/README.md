@@ -156,3 +156,17 @@ Run all backend tests with:
 ```sh
 python -m unittest discover -s tests -v
 ```
+
+## Quest recommendations
+
+Send an authenticated `POST /ai/quest-recommendations` with
+`{"questline_id": 1}`. It returns `{"quests": [...]}` with up to three
+optional suggestions in the same format as draft quests. Only the chosen
+questline's goal (or its title if the goal is blank) and up to 20 completed
+and 20 active quest titles from that questline are sent to Gemini. Suggestions
+with an existing or repeated title are dropped. Requests for someone else's
+questline return 404.
+
+Generation does not save anything. To keep a suggestion as a standalone
+quest, send it to `POST /quests` after converting `due_date` to a
+timezone-aware `due_at`.

@@ -9,6 +9,7 @@ from pydantic import BaseModel
 from app.achievements import router as achievements_router
 from app.auth import router as auth_router
 from app.progress import router as progress_router
+from app.quest_recommendations import router as quest_recommendations_router
 from app.questline_drafts import router as questline_draft_router
 from app.questlines import router as questline_router
 from app.quests import router as quest_router
@@ -30,6 +31,7 @@ app.include_router(questline_router)
 app.include_router(progress_router)
 app.include_router(achievements_router)
 app.include_router(questline_draft_router)
+app.include_router(quest_recommendations_router)
 
 
 @app.exception_handler(RequestValidationError)

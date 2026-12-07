@@ -183,7 +183,7 @@ class BackendFlowTests(TestCase):
             "due_date": due.isoformat(),
         }]}
         with patch.dict(os.environ, {"GEMINI_API_KEY": "test-placeholder", "GEMINI_MODEL": "test-model"}):
-            with patch("app.questline_drafts.httpx.post", return_value=self.gemini_reply(draft)):
+            with patch("app.gemini.httpx.post", return_value=self.gemini_reply(draft)):
                 result = self.result(self.client.post(
                     "/ai/questline-drafts", headers=headers, json={"goal": "Prepare for the exam"},
                 ), 200)
@@ -204,7 +204,7 @@ class BackendFlowTests(TestCase):
         path = "/ai/questline-drafts"
         body = {"goal": "Prepare for the exam"}
         with patch.dict(os.environ, {"GEMINI_API_KEY": "test-placeholder", "GEMINI_MODEL": "test-model"}):
-            with patch("app.questline_drafts.httpx.post") as provider:
+            with patch("app.gemini.httpx.post") as provider:
                 self.assertEqual(self.client.post(path, json=body).status_code, 401)
                 self.assertEqual(self.client.post(path, headers=headers, json={
                     **body, "target_date": "2000-01-01",
@@ -216,6 +216,50 @@ class BackendFlowTests(TestCase):
                 provider.side_effect = httpx.ReadTimeout("test provider timeout")
                 self.assertEqual(self.client.post(path, headers=headers, json=body).status_code, 504)
         self.assertEqual(self.result(self.client.get("/questlines", headers=headers), 200), [])
+
+    def test_recommendations_use_owned_questline_and_do_not_save_suggestions(self):
+        _, owner = self.account()
+        _, other = self.account()
+        completed = self.quest(owner, "Read chapter three")["id"]
+        active = self.quest(owner, "Solve practice problems")["id"]
+        self.quest(owner, "Unrelated private quest")
+        self.quest(other, "Other account private quest")
+        self.result(self.client.post(f"/quests/{completed}/complete", headers=owner), 200)
+        line = self.result(self.client.post("/questlines", headers=owner, json={
+            "title": "Statistics", "goal": "Prepare for the final", "quest_ids": [completed, active],
+        }), 201)
+        path = "/ai/quest-recommendations"
+        request = {"questline_id": line["id"]}
+        tomorrow = (datetime.now(timezone.utc).date() + timedelta(days=1)).isoformat()
+        suggestion = {
+            "title": "Take a timed mock exam",
+            "description": "Review the questions you missed after answering.",
+            "difficulty": "medium",
+            "due_date": tomorrow,
+        }
+        before = self.result(self.client.get("/quests", headers=owner), 200)
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "test-placeholder", "GEMINI_MODEL": "test-model"}):
+            with patch("app.gemini.httpx.post") as provider:
+                self.assertEqual(self.client.post(path, json=request).status_code, 401)
+                self.assertEqual(self.client.post(path, headers=other, json=request).status_code, 404)
+                provider.assert_not_called()
+                provider.return_value = self.gemini_reply({"quests": [
+                    {**suggestion, "title": "SOLVE   practice problems"}, suggestion,
+                    {**suggestion, "title": "Take a Timed Mock Exam"},
+                ]})
+                result = self.result(self.client.post(path, headers=owner, json=request), 200)
+                self.assertEqual(result, {"quests": [suggestion]})
+                contents = provider.call_args.kwargs["json"]["contents"]
+                context = json.loads(contents[0]["parts"][0]["text"])
+                self.assertEqual(context["goal"], "Prepare for the final")
+                self.assertEqual(context["completed_quests"], ["Read chapter three"])
+                self.assertEqual(context["active_quests"], ["Solve practice problems"])
+                provider.return_value = self.gemini_reply({"quests": [{**suggestion, "due_date": "2000-01-01"}]})
+                self.assertEqual(self.client.post(path, headers=owner, json=request).status_code, 502)
+                provider.return_value = self.gemini_reply({"quests": []})
+                self.assertEqual(self.result(self.client.post(path, headers=owner, json=request), 200), {"quests": []})
+
+        self.assertEqual(self.result(self.client.get("/quests", headers=owner), 200), before)
 
     @staticmethod
     def gemini_reply(draft):
