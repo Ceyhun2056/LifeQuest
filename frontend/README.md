@@ -94,3 +94,12 @@ The Achievements page shows the signed-in account's earned and locked badges.
 It requires the `Add achievement unlocks` backend commit and its database
 migration. When deploying, forward same-origin `/api/achievements` to
 FastAPI's `/achievements` route. Vite handles the rewrite locally.
+
+## Suggested quests
+
+Open a saved questline, then choose **View suggested quests** and **Get
+suggestions**. Review a suggestion before keeping it as a standalone quest.
+You can skip suggestions and undo a skip while you remain on the page.
+
+This screen uses the backend's `POST /ai/quest-recommendations` endpoint.
+The existing Vite proxy forwards the browser's `/api/ai` requests to FastAPI.

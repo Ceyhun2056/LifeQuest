@@ -1,0 +1,14 @@
+.suggestion-heading { flex-wrap: wrap; }
+.suggestion-list { display: grid; gap: 24px; }
+.suggestion-list > .quest-actions { justify-content: space-between; }
+.suggestion-card { display: grid; grid-template-columns: minmax(0, 1fr) 170px; align-items: center; gap: 26px; padding: 16px; overflow-wrap: anywhere; }
+.suggestion-card h2 { font-size: 22px; font-weight: 700; }
+.suggestion-meta { margin-top: 5px; color: var(--color-muted); font: 700 11px var(--font-mono); text-transform: uppercase; }
+.suggestion-description { margin-top: 16px; padding: 10px; border: 2px solid #c4b4e5; background: var(--color-lavender); font-size: 14px; }
+.suggestion-description p { color: var(--color-muted); }
+.suggestion-actions { align-items: flex-start; flex-direction: column; }
+.suggestion-list button:disabled { opacity: .65; }
+@media (max-width: 760px) {
+  .suggestion-card { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .suggestion-actions { flex-direction: row; }
+}
