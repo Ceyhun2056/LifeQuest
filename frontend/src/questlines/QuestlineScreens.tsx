@@ -1,3 +1,4 @@
+import { SuggestedQuests } from '../suggestions/SuggestedQuests'
 import { useCallback, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { listQuests, QuestApiError, type Quest } from '../quests/questApi'
@@ -228,6 +229,7 @@ function QuestlineView({ token, onUnauthorized }: Session) {
           <Link className="button line-map-action-desktop" to={map ? '?view=list' : '?view=map'}>{map ? 'List view' : 'Map view'}</Link>
           <Link className="button line-map-action-mobile" to={view === 'map' ? '?view=list' : '?view=map'}>{view === 'map' ? 'List view' : 'Map view'}</Link>
         </>}
+        {line && <Link className="button" to={`/questlines/${line.id}/suggestions`}>View suggested quests</Link>}
         <Link className="button" to="/questlines">Back to questlines</Link>
       </>} />
       {line ? <>
@@ -250,6 +252,7 @@ export function QuestlineScreens(props: Session) {
       <Route index element={<QuestlineOverview {...props} />} />
       <Route path="new" element={<NewQuestline {...props} />} />
       <Route path=":lineId" element={<QuestlineView {...props} />} />
+      <Route path=":lineId/suggestions" element={<SuggestedQuests {...props} />} />
       <Route path="*" element={<Heading title="Questline not found" actions={<Link className="button" to="/questlines">Back to questlines</Link>} />} />
     </Routes>
   )
