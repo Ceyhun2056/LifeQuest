@@ -132,7 +132,7 @@
   .quest-meta { margin-top: 2px; font: 11px 'Inter', sans-serif; text-transform: none; }
   .quest-xp { font-size: 10px; text-align: right; }
   .mobile-difficulty { display: inline; }
-  .difficulty, .active-count, .journal-link { display: none; }
+  .difficulty, .active-count { display: none; }
   .ai-panel, .questline-panel { padding: 11px 12px 15px; min-height: auto; }
   .ai-panel .emblem { float: left; width: 23px; height: 25px; margin-right: 5px; background: transparent; border: none; }
   .ai-panel h2 { margin-top: 0; font-size: 18px; }

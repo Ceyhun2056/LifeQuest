@@ -1,0 +1,31 @@
+.character-header { display: flex; justify-content: space-between; align-items: center; gap: 16px; background: var(--color-deep); padding: 24px max(20px, 3vw); }
+.character-content { width: min(92%, 1326px); margin: 0 auto; padding: 46px 0; }
+.character-content h1 { font: 22px/1.6 var(--font-pixel); }
+.character-content > p { color: var(--color-muted); margin: 12px 0 28px; }
+.character-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: stretch; gap: 28px; }
+.character-roster, .character-preview, .character-actual { min-width: 0; padding: 16px; }
+.character-roster h2, .character-actual h2 { font-weight: 700; font-size: 21px; }
+.character-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
+.character-option { display: grid; grid-template-columns: minmax(42px, 84px) minmax(0, 1fr); align-items: start; gap: 10px; padding: 10px; border: 2px solid var(--color-rule); background: var(--color-paper); cursor: pointer; }
+.character-option:has(input:checked) { background: #fff0c5; border-color: #aa8041; }
+.character-option:has(input:focus-visible) { outline: 3px solid #9b65d6; outline-offset: 3px; }
+.character-option img { width: 100%; background: var(--color-lavender); border: 1px solid #ae9ac5; }
+.character-option strong { display: block; overflow-wrap: anywhere; }
+.character-option small { display: block; margin-top: 8px; font-family: var(--font-mono); text-transform: uppercase; }
+.character-description { grid-column: 1 / -1; font-size: 13px; color: var(--color-muted); }
+.character-preview { color: var(--color-paper); background: var(--color-deep); }
+.character-preview h2 { font-weight: 700; margin-bottom: 10px; }
+.character-scene { width: 100%; display: block; }
+.character-preview-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 4px 4px; }
+.character-preview-footer h3 { font: 13px/1.6 var(--font-pixel); }
+.character-preview-footer p { margin-top: 8px; }
+.character-actual { margin-top: 28px; }
+.character-actual .account { width: fit-content; margin-top: 10px; min-width: 190px; }
+.mobile-character { margin-right: 12px; text-decoration: underline; }
+@media (max-width: 900px) { .character-grid { grid-template-columns: 1fr; } }
+@media (max-width: 480px) {
+  .character-content h1 { font-size: 16px; }
+  .character-options { gap: 8px; }
+  .character-option { grid-template-columns: 1fr; }
+  .character-option img { width: 58px; }
+}

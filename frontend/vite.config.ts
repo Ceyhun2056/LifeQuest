@@ -10,6 +10,7 @@ export default defineConfig(({ mode }) => {
     '/auth': target,
     '/api/quests': api,
     '/api/progress': api,
+    '/api/journal': api,
     '/api/achievements': api,
     '/api/questlines': api,
     '/api/ai': api,

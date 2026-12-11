@@ -103,3 +103,14 @@ You can skip suggestions and undo a skip while you remain on the page.
 
 This screen uses the backend's `POST /ai/quest-recommendations` endpoint.
 The existing Vite proxy forwards the browser's `/api/ai` requests to FastAPI.
+
+## Adventure journal and characters
+
+Open **Open adventure journal** from the dashboard to see the latest seven
+UTC days of XP, the current streak and completed quests. Select the account
+portrait on desktop or **Choose character** on mobile to preview and save
+one of four characters. The saved choice appears on the dashboard and sidebar.
+
+Apply the backend migrations before using these screens. Vite forwards
+`/api/journal` to `/journal` and `/auth/me` to FastAPI. Configure the same
+routes when deploying the frontend.
