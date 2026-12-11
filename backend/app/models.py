@@ -22,6 +22,7 @@ class User(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     email: Mapped[str] = mapped_column(String(320), unique=True)
     password_hash: Mapped[str] = mapped_column(Text)
+    avatar: Mapped[str] = mapped_column(String(20), server_default="trailkeeper")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -65,6 +66,17 @@ class Quest(Base):
     due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class QuestCompletionRecord(Base):
+    __tablename__ = "quest_completions"
+    __table_args__ = (Index("ix_quest_completions_user_date", "user_id", "completed_at"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    title: Mapped[str] = mapped_column(String(200))
+    completed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    xp: Mapped[int]
 
 
 class UserProgress(Base):

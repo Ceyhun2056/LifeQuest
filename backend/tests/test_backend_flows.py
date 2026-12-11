@@ -270,3 +270,30 @@ class BackendFlowTests(TestCase):
                 "parts": [{"text": json.dumps(draft)}],
             }}]},
         )
+
+    def test_journal_keeps_awarded_xp_and_avatar_is_private(self):
+        _, owner = self.account()
+        _, other = self.account()
+        self.assertEqual(self.client.get("/journal").status_code, 401)
+        self.assertEqual(self.client.patch("/auth/me", json={"avatar": "stargazer"}).status_code, 401)
+        self.assertEqual(self.client.patch("/auth/me", headers=owner, json={"avatar": "unknown"}).status_code, 422)
+        self.result(self.client.patch("/auth/me", headers=owner, json={"avatar": "stargazer"}), 200)
+        self.assertEqual(self.result(self.client.get("/auth/me", headers=owner), 200)["avatar"], "stargazer")
+        self.assertEqual(self.result(self.client.get("/auth/me", headers=other), 200)["avatar"], "trailkeeper")
+
+        quest = self.quest(owner, "Finish the report", "hard")
+        path = f"/quests/{quest['id']}"
+        self.result(self.client.post(f"{path}/complete", headers=owner), 200)
+        self.result(self.client.post(f"{path}/complete", headers=owner), 200)
+        self.result(self.client.patch(path, headers=owner, json={"difficulty": "easy"}), 200)
+        self.assertEqual(self.client.delete(path, headers=owner).status_code, 204)
+
+        journal = self.result(self.client.get("/journal", headers=owner), 200)
+        self.assertEqual(journal["completed_count"], 1)
+        self.assertEqual(journal["current_streak"], 1)
+        self.assertEqual(len(journal["week"]), 7)
+        self.assertEqual(sum(day["xp"] for day in journal["week"]), 50)
+        self.assertEqual([(entry["title"], entry["xp"]) for entry in journal["entries"]], [
+            ("Finish the report", 50),
+        ])
+        self.assertEqual(self.result(self.client.get("/journal", headers=other), 200)["entries"], [])
