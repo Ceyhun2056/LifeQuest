@@ -1,5 +1,7 @@
+import { characters, type Avatar } from '../character/characters'
+
 type Credentials = { email: string; password: string }
-export type Account = { id: number; email: string }
+export type Account = { id: number; email: string; avatar: Avatar }
 export type AccountSession = { account: Account; token: string; expiresAt: number }
 
 type LoginResponse = { access_token: string; token_type: string; expires_at: string }
@@ -48,6 +50,8 @@ export async function signIn(credentials: Credentials, signal: AbortSignal): Pro
     throw new Error('Invalid account response.')
   }
 
+  if (!Object.hasOwn(characters, account.avatar)) account.avatar = 'trailkeeper'
+
   return { account, token: session.access_token, expiresAt }
 }
 
@@ -57,4 +61,13 @@ export async function signOut(token: string): Promise<void> {
   } catch (error) {
     if (!(error instanceof AccountApiError && error.status === 401)) throw error
   }
+}
+
+export async function updateAvatar(token: string, avatar: Avatar): Promise<Account> {
+  const response = await request('me', {
+    method: 'PATCH',
+    headers: { ...authorization(token), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ avatar }),
+  })
+  return response.json()
 }

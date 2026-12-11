@@ -89,3 +89,37 @@ test('reviews a sample draft and saves only the selected quests', async ({ page 
   await expect(steps.getByText('Practice confidence intervals', { exact: true })).toHaveCount(0)
   expect(providerRequests).toBe(0)
 })
+
+test('shows journal progress and restores the chosen character across sessions', async ({ page, request }) => {
+  const email = `journal-${randomUUID()}@example.com`
+  const registered = await request.post('/auth/register', { data: { email, password } })
+  expect(registered.status()).toBe(201)
+  await page.goto('/sign-in')
+  await signIn(page, email)
+  await page.getByRole('link', { name: /Choose (your )?character/ }).click()
+  await page.getByText('Stargazer', { exact: true }).click()
+  await expect(page.getByRole('radio', { name: /Stargazer/ })).toBeChecked()
+  await expect(page.getByAltText('Stargazer on Willow Trail')).toBeVisible()
+  await page.getByRole('button', { name: 'Choose Stargazer' }).click()
+  await expect(page.getByAltText('Stargazer and a companion on Willow Trail')).toBeVisible()
+
+  await page.getByRole('link', { name: '+ New quest', exact: true }).filter({ visible: true }).first().click()
+  await page.getByLabel('Title', { exact: true }).fill('Read the project proposal')
+  await page.getByRole('button', { name: 'hard', exact: true }).click()
+  await page.getByRole('button', { name: 'Create quest', exact: true }).click()
+  await nav(page, 'Dashboard').click()
+  await page.getByRole('checkbox', { name: 'Mark "Read the project proposal" complete' }).click()
+  await expect(page.getByText('50 / 100 XP', { exact: true })).toBeVisible()
+
+  await page.getByRole('link', { name: 'Open adventure journal' }).click()
+  await expect(page.getByRole('heading', { name: 'Adventure journal' })).toBeVisible()
+  await expect(page.getByText('1 completed', { exact: true })).toBeVisible()
+  await expect(page.getByText('1 day', { exact: true })).toBeVisible()
+  await expect(page.getByText('50 XP', { exact: true })).toBeVisible()
+  await expect(page.getByText('Read the project proposal', { exact: true })).toBeVisible()
+
+  await nav(page, 'Dashboard').click()
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click()
+  await signIn(page, email)
+  await expect(page.getByAltText('Stargazer and a companion on Willow Trail')).toBeVisible()
+})

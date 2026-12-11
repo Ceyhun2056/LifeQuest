@@ -1,14 +1,14 @@
 import { useCallback, useState } from 'react'
 import { Link } from 'react-router-dom'
 import spark from '../assets/pixel-icon-spark.svg'
-import willowTrail from '../assets/original-pixel-artwork-willow-trail.svg'
+import { characters, type Avatar } from '../character/characters'
 import { listQuestlines, type Questline } from '../questlines/questlineApi'
 import { completeQuest, listQuests, QuestApiError, type Quest } from '../quests/questApi'
 import { deadlineLabel, rewards } from '../quests/questPresentation'
 import { useQuestRequest } from '../quests/useQuestRequest'
 import { getProgress, type Progress } from './progressApi'
 
-type Session = { token: string; onUnauthorized: () => void }
+type Session = { avatar: Avatar; token: string; onUnauthorized: () => void }
 type DashboardData = { progress: Progress; quests: Quest[]; questline?: Questline }
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' })
@@ -24,19 +24,20 @@ function QuestDeadline({ dueAt }: { dueAt: string | null }) {
   return <time dateTime={dueAt}>{label}</time>
 }
 
-function CharacterProgress({ progress }: { progress: Progress }) {
+function CharacterProgress({ progress, avatar }: { progress: Progress; avatar: Avatar }) {
+  const character = characters[avatar]
   const nextLevel = progress.level + 1
   return (
     <section className="hero panel" aria-label="Character progress">
       <div className="hero-stats">
         <h2>Level {progress.level}</h2>
-        <p className="character-name">Trailkeeper</p>
+        <p className="character-name">{character.name}</p>
         <p className="hero-xp" aria-live="polite">{progress.total_xp} / {progress.next_level_xp} XP</p>
         <progress className="meter" aria-label={`XP toward level ${nextLevel}`} value={progress.total_xp} max={progress.next_level_xp} />
         <p className="hero-caption">{progress.next_level_xp - progress.total_xp} XP to Level {nextLevel}</p>
       </div>
       <figure className="trail-scene">
-        <img src={willowTrail} alt="Trailkeeper and a companion on a pixel-art forest trail" />
+        <img src={character.scene} alt={`${character.name} and a companion on Willow Trail`} />
         <figcaption>Willow Trail</figcaption>
       </figure>
     </section>
@@ -56,7 +57,7 @@ function QuestlineProgress({ questline }: { questline?: Questline }) {
   )
 }
 
-function LiveDashboard({ initial, token, onUnauthorized }: Session & { initial: DashboardData }) {
+function LiveDashboard({ initial, token, avatar, onUnauthorized }: Session & { initial: DashboardData }) {
   const [data, setData] = useState(initial)
   const [pending, setPending] = useState<number>()
   const [error, setError] = useState('')
@@ -93,7 +94,7 @@ function LiveDashboard({ initial, token, onUnauthorized }: Session & { initial: 
 
   return (
     <>
-      <CharacterProgress progress={data.progress} />
+      <CharacterProgress progress={data.progress} avatar={avatar} />
       <div className="dashboard-grid">
         <section className="panel quest-board" aria-labelledby="quest-board-title">
           <div className="board-heading"><h2 id="quest-board-title">Quest board</h2><Link className="button" to="/quests">View all</Link></div>
@@ -134,7 +135,7 @@ function LiveDashboard({ initial, token, onUnauthorized }: Session & { initial: 
   )
 }
 
-export function DashboardContent({ token, onUnauthorized }: Session) {
+export function DashboardContent({ token, avatar, onUnauthorized }: Session) {
   const load = useCallback(async (signal: AbortSignal): Promise<DashboardData> => {
     const [progress, quests, questlines] = await Promise.all([
       getProgress(token, signal),
@@ -147,5 +148,5 @@ export function DashboardContent({ token, onUnauthorized }: Session) {
   const { data, error, retry } = useQuestRequest(load, onUnauthorized, 'Couldn’t load the dashboard.')
   if (error) return <div className="quest-actions"><p className="quest-error" role="alert">{error}</p><button className="button" type="button" onClick={retry}>Try again</button></div>
   if (!data) return <p role="status">Loading dashboard…</p>
-  return <LiveDashboard initial={data} token={token} onUnauthorized={onUnauthorized} />
+  return <LiveDashboard initial={data} avatar={avatar} token={token} onUnauthorized={onUnauthorized} />
 }

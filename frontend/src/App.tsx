@@ -5,7 +5,9 @@ import dashboard from './assets/pixel-icon-dashboard.svg'
 import map from './assets/pixel-icon-map.svg'
 import quest from './assets/pixel-icon-quest.svg'
 import spark from './assets/pixel-icon-spark.svg'
-import trailkeeper from './assets/original-sprite-trailkeeper.svg'
+import { characters, type Avatar } from './character/characters'
+import { CharacterScreen } from './character/CharacterScreen'
+import { Journal } from './journal/Journal'
 
 import { AchievementCards } from './achievements/AchievementCards'
 import { AuthScreen } from './auth/AuthScreen'
@@ -67,13 +69,13 @@ function Layout({ session, onSignOut }: { session: AccountSession; onSignOut: ()
           ))}
         </nav>
         <div className="account">
-          <span className="avatar"><img src={trailkeeper} alt="" /></span>
+          <Link to="/character" className="avatar" aria-label="Choose your character"><img src={characters[session.account.avatar].portrait} alt="" /></Link>
           <span className="account-details"><strong>{session.account.email}</strong>{signOutButton}</span>
         </div>
       </aside>
       <header className="mobile-header"><Brand /><Link className="button button-mint" to="/quests/new">+ New quest</Link></header>
       <main id="main-content" className="main" tabIndex={-1}>
-        <div className="mobile-account">{signOutButton}</div>
+        <div className="mobile-account"><Link className="mobile-character" to="/character">Choose character</Link>{signOutButton}</div>
         {signOutError && <p className="auth-feedback auth-error" role="alert">Couldn’t sign out. Try again.</p>}
         <Outlet />
       </main>
@@ -90,12 +92,12 @@ function ScreenTitle({ title, description, action }: { title: string; descriptio
   )
 }
 
-function Dashboard({ token, onUnauthorized }: { token: string; onUnauthorized: () => void }) {
+function Dashboard({ token, avatar, onUnauthorized }: { token: string; avatar: Avatar; onUnauthorized: () => void }) {
   return (
     <>
       <ScreenTitle title="Dashboard" description="Keep track of your quests and character progress."
         action={<Link className="button button-primary desktop-action" to="/quests/new">+ New quest</Link>} />
-      <DashboardContent token={token} onUnauthorized={onUnauthorized} />
+      <DashboardContent token={token} avatar={avatar} onUnauthorized={onUnauthorized} />
     </>
   )
 }
@@ -122,6 +124,10 @@ export function App() {
   }, [session])
 
   const clearSession = useCallback(() => setSession(null), [])
+  function saveAvatar(avatar: Avatar) {
+    setSession((current) => current && { ...current, account: { ...current.account, avatar } })
+  }
+
   const requestedPath = location.state?.from
   const signedInPath = typeof requestedPath === 'string' && /^\/(?![\\/])/.test(requestedPath) ? requestedPath : '/'
   const signInRedirect = <Navigate to="/sign-in" replace state={{ from: location.pathname + location.search }} />
@@ -129,8 +135,11 @@ export function App() {
     <Routes>
       <Route path="sign-in" element={session ? <Navigate to={signedInPath} replace /> : <AuthScreen key="sign-in" onSignIn={setSession} />} />
       <Route path="register" element={session ? <Navigate to="/" replace /> : <AuthScreen key="register" registration onSignIn={setSession} />} />
+      <Route path="character" element={session
+        ? <CharacterScreen key={session.token} session={session} onSave={saveAvatar} onUnauthorized={clearSession} />
+        : signInRedirect} />
       <Route element={session ? <Layout session={session} onSignOut={clearSession} /> : signInRedirect}>
-        <Route index element={session && <Dashboard token={session.token} onUnauthorized={clearSession} />} />
+        <Route index element={session && <Dashboard token={session.token} avatar={session.account.avatar} onUnauthorized={clearSession} />} />
         <Route path="quests/*" element={session && <QuestScreens token={session.token} onUnauthorized={clearSession} />} />
         <Route path="questlines/*" element={session && <QuestlineScreens token={session.token} onUnauthorized={clearSession} />} />
         <Route path="questlines/generate" element={session && <DraftEditor token={session.token} onUnauthorized={clearSession} />} />
@@ -138,7 +147,10 @@ export function App() {
           <ScreenTitle title="Achievements" description="Milestones unlocked by completing quests and earning XP." />
           <AchievementCards token={session.token} onUnauthorized={clearSession} />
         </>} />
-        <Route path="journal" element={<RoutePreview title="Adventure journal" />} />
+        <Route path="journal" element={session && <>
+          <ScreenTitle title="Adventure journal" description="See completed quests and the XP you earned along the way." />
+          <Journal token={session.token} onUnauthorized={clearSession} />
+        </>} />
         <Route path="*" element={<RoutePreview title="Page not found" />} />
       </Route>
     </Routes>
