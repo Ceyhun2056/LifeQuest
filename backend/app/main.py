@@ -9,6 +9,7 @@ from pydantic import BaseModel
 from app.achievements import router as achievements_router
 from app.auth import router as auth_router
 from app.journal import router as journal_router
+from app.monitoring import metrics, router as monitoring_router
 from app.progress import router as progress_router
 from app.quest_recommendations import router as quest_recommendations_router
 from app.questline_drafts import router as questline_draft_router
@@ -26,6 +27,7 @@ app = FastAPI(
     version="0.1.0",
 )
 
+app.include_router(monitoring_router)
 app.include_router(auth_router)
 app.include_router(journal_router)
 app.include_router(quest_router)
@@ -34,6 +36,20 @@ app.include_router(progress_router)
 app.include_router(achievements_router)
 app.include_router(questline_draft_router)
 app.include_router(quest_recommendations_router)
+
+
+@app.middleware("http")
+async def observe_http_errors(request: Request, call_next):
+    try:
+        response = await call_next(request)
+    except Exception:
+        route = getattr(request.scope.get("route"), "path", "unmatched")
+        metrics.record_http_error(500, route)
+        raise
+    if response.status_code >= 400:
+        route = getattr(request.scope.get("route"), "path", "unmatched")
+        metrics.record_http_error(response.status_code, route)
+    return response
 
 
 @app.exception_handler(RequestValidationError)

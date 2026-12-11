@@ -297,3 +297,19 @@ class BackendFlowTests(TestCase):
             ("Finish the report", 50),
         ])
         self.assertEqual(self.result(self.client.get("/journal", headers=other), 200)["entries"], [])
+
+    def test_failed_quest_completion_rolls_back_and_counts_transaction(self):
+        from sqlalchemy.exc import SQLAlchemyError
+
+        from app.monitoring import metrics
+
+        _, owner = self.account()
+        quest = self.quest(owner, "Finish practice", "medium")
+        path = f"/quests/{quest['id']}"
+        before = metrics.snapshot().quest_completion_failures
+        with patch("sqlalchemy.orm.Session.commit", side_effect=SQLAlchemyError("write failure")):
+            self.assertEqual(self.client.post(f"{path}/complete", headers=owner).status_code, 500)
+        self.assertEqual(metrics.snapshot().quest_completion_failures, before + 1)
+        self.assertIsNone(self.result(self.client.get(path, headers=owner), 200)["completed_at"])
+        self.assertEqual(self.result(self.client.get("/progress", headers=owner), 200)["total_xp"], 0)
+        self.result(self.client.post(f"{path}/complete", headers=owner), 200)
