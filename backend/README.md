@@ -170,3 +170,21 @@ questline return 404.
 Generation does not save anything. To keep a suggestion as a standalone
 quest, send it to `POST /quests` after converting `due_date` to a
 timezone-aware `due_at`.
+
+## Adventure journal and characters
+
+Run `python -m alembic upgrade head` before using the journal or changing
+characters. With a bearer token, use `GET /journal` for completed quests,
+total completions, the current streak and XP over the last seven UTC days.
+Pass the last entry's ID as `before` to load older entries when `has_more`
+is true. A streak stays active through the next day even if the user hasn't
+completed a quest that day yet.
+
+New history entries capture the title and XP at completion, so later edits
+or deletions preserve the history. The migration imports completed quests
+still in the database, estimating their XP from their current difficulty.
+Previously deleted quests cannot be reconstructed.
+
+Use `PATCH /auth/me` with `{"avatar":"stargazer"}` to select a character.
+The other choices are `trailkeeper`, `rune-scholar` and `grove-scout`.
+`GET /auth/me` includes the saved avatar.

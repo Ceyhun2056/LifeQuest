@@ -12,8 +12,8 @@ from pydantic import (
 from sqlalchemy import select
 
 from app.auth import Database, get_current_user
-from app.models import Quest, User, UserProgress
-from app.progress import ProgressResponse, record_quest_completion
+from app.models import Quest, QuestCompletionRecord, User, UserProgress
+from app.progress import QUEST_XP, ProgressResponse, record_quest_completion
 
 router = APIRouter(prefix="/quests", tags=["Quests"])
 
@@ -125,6 +125,12 @@ def complete_quest(quest_id: QuestId, db: Database, user: CurrentUser) -> QuestC
     if quest.completed_at is None:
         quest.completed_at = datetime.now(timezone.utc)
         progress = record_quest_completion(db, user.id, quest.difficulty)
+        db.add(QuestCompletionRecord(
+            user_id=user.id,
+            title=quest.title,
+            completed_at=quest.completed_at,
+            xp=QUEST_XP[quest.difficulty],
+        ))
     else:
         progress = db.get(UserProgress, user.id)
 

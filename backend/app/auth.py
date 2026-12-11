@@ -34,11 +34,19 @@ class Login(BaseModel):
     password: SecretStr = Field(min_length=1, max_length=128)
 
 
+Avatar = Literal["trailkeeper", "stargazer", "rune-scholar", "grove-scout"]
+
+
+class AvatarUpdate(BaseModel):
+    avatar: Avatar
+
+
 class Account(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
     email: str
+    avatar: Avatar = "trailkeeper"
 
 
 class SessionToken(BaseModel):
@@ -121,6 +129,14 @@ def login(body: Login, db: Database, response: Response) -> SessionToken:
 @router.get("/me", response_model=Account)
 def get_account(user: Annotated[User, Depends(get_current_user)]) -> User:
     return user
+
+
+@router.patch("/me", response_model=Account)
+def update_avatar(body: AvatarUpdate, db: Database, user: Annotated[User, Depends(get_current_user)]) -> Account:
+    user.avatar = body.avatar
+    profile = Account.model_validate(user)
+    db.commit()
+    return profile
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
