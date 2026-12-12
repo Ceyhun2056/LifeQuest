@@ -5,12 +5,13 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 
-from app.auth import Database
-from app.gemini import request_json
-from app.models import Quest
-from app.questline_drafts import DRAFT_QUEST_SCHEMA, DraftQuest
-from app.questlines import PositiveId, get_owned_questline
-from app.quests import CurrentUser
+from app.database.session import Database
+from app.ai.gemini import request_json
+from app.database.models import Quest
+from app.ai.schemas import DRAFT_QUEST_SCHEMA, DraftQuest
+from app.questlines.schemas import PositiveId
+from app.questlines.service import get_owned_questline
+from app.accounts.session import CurrentUser
 
 router = APIRouter(prefix="/ai", tags=["AI"])
 logger = logging.getLogger(__name__)

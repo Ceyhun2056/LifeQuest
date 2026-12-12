@@ -38,7 +38,7 @@ class BackendFlowTests(TestCase):
 
         engine = create_engine(url, connect_args={"options": f"-csearch_path={schema}"})
         cls.addClassCleanup(engine.dispose)
-        cls.enterClassContext(patch("app.db.get_engine", return_value=engine))
+        cls.enterClassContext(patch("app.database.session.get_engine", return_value=engine))
         command.upgrade(Config("alembic.ini"), "head")
 
     def setUp(self):
@@ -183,7 +183,7 @@ class BackendFlowTests(TestCase):
             "due_date": due.isoformat(),
         }]}
         with patch.dict(os.environ, {"GEMINI_API_KEY": "test-placeholder", "GEMINI_MODEL": "test-model"}):
-            with patch("app.gemini.httpx.post", return_value=self.gemini_reply(draft)):
+            with patch("app.ai.gemini.httpx.post", return_value=self.gemini_reply(draft)):
                 result = self.result(self.client.post(
                     "/ai/questline-drafts", headers=headers, json={"goal": "Prepare for the exam"},
                 ), 200)
@@ -204,7 +204,7 @@ class BackendFlowTests(TestCase):
         path = "/ai/questline-drafts"
         body = {"goal": "Prepare for the exam"}
         with patch.dict(os.environ, {"GEMINI_API_KEY": "test-placeholder", "GEMINI_MODEL": "test-model"}):
-            with patch("app.gemini.httpx.post") as provider:
+            with patch("app.ai.gemini.httpx.post") as provider:
                 self.assertEqual(self.client.post(path, json=body).status_code, 401)
                 self.assertEqual(self.client.post(path, headers=headers, json={
                     **body, "target_date": "2000-01-01",
@@ -239,7 +239,7 @@ class BackendFlowTests(TestCase):
         }
         before = self.result(self.client.get("/quests", headers=owner), 200)
         with patch.dict(os.environ, {"GEMINI_API_KEY": "test-placeholder", "GEMINI_MODEL": "test-model"}):
-            with patch("app.gemini.httpx.post") as provider:
+            with patch("app.ai.gemini.httpx.post") as provider:
                 self.assertEqual(self.client.post(path, json=request).status_code, 401)
                 self.assertEqual(self.client.post(path, headers=other, json=request).status_code, 404)
                 provider.assert_not_called()
@@ -301,7 +301,7 @@ class BackendFlowTests(TestCase):
     def test_failed_quest_completion_rolls_back_and_counts_transaction(self):
         from sqlalchemy.exc import SQLAlchemyError
 
-        from app.monitoring import metrics
+        from app.monitoring.metrics import metrics
 
         _, owner = self.account()
         quest = self.quest(owner, "Finish practice", "medium")

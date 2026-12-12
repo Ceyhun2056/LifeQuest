@@ -1,11 +1,16 @@
+"""Connection configuration and request-scoped SQLAlchemy sessions."""
+
 import os
 from collections.abc import Iterator
 from functools import lru_cache
-from pathlib import Path
+from typing import Annotated
 
 from dotenv import load_dotenv
+from fastapi import Depends
 from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import DeclarativeBase, Session
+
+from app.config import ENV_FILE
 
 
 class Base(DeclarativeBase):
@@ -13,7 +18,7 @@ class Base(DeclarativeBase):
 
 
 def database_url() -> str:
-    load_dotenv(Path(__file__).resolve().parents[1] / ".env")
+    load_dotenv(ENV_FILE)
     url = os.getenv("DATABASE_URL")
     if not url:
         raise RuntimeError("Set DATABASE_URL in the environment or backend/.env.")
@@ -28,3 +33,6 @@ def get_engine() -> Engine:
 def get_session() -> Iterator[Session]:
     with Session(get_engine()) as session:
         yield session
+
+
+Database = Annotated[Session, Depends(get_session)]

@@ -1,28 +1,15 @@
+"""Thread-safe counters and structured monitoring events."""
+
 import json
 import logging
-import os
 from collections import deque
-from hmac import compare_digest
-from pathlib import Path
 from threading import Lock
 from time import monotonic
-from typing import Annotated, Literal
 from uuid import uuid4
 
-from dotenv import load_dotenv
-from fastapi import APIRouter, Depends, HTTPException
-from fastapi.responses import JSONResponse
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, NonNegativeInt
-from sqlalchemy import text
-from sqlalchemy.exc import SQLAlchemyError
 
-from app.db import get_engine
-
-ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
 logger = logging.getLogger("uvicorn.error.lifequest.monitoring")
-router = APIRouter(tags=["Monitoring"])
-bearer = HTTPBearer(auto_error=False)
 
 
 def log_event(event: str, level: int = logging.INFO, **fields: str | int) -> None:
@@ -81,30 +68,3 @@ class MonitoringMetrics:
 
 
 metrics = MonitoringMetrics()
-
-
-class DatabaseHealth(BaseModel):
-    status: Literal["ok", "unavailable"]
-
-
-@router.get("/health/db", response_model=DatabaseHealth, responses={503: {"model": DatabaseHealth}})
-def database_health():
-    try:
-        with get_engine().connect() as connection:
-            connection.execute(text("SELECT 1"))
-    except (SQLAlchemyError, RuntimeError):
-        log_event("database_health", logging.WARNING, outcome="unavailable")
-        return JSONResponse(status_code=503, content={"status": "unavailable"})
-    log_event("database_health", outcome="ok")
-    return DatabaseHealth(status="ok")
-
-
-@router.get("/metrics")
-def read_metrics(credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]) -> MetricsSnapshot:
-    load_dotenv(ENV_FILE)
-    token = os.getenv("MONITOR_METRICS_TOKEN", "").strip()
-    if not token:
-        raise HTTPException(503, "Monitoring metrics are not configured.")
-    if credentials is None or not compare_digest(credentials.credentials.encode(), token.encode()):
-        raise HTTPException(401, "Invalid monitoring credentials.", headers={"WWW-Authenticate": "Bearer"})
-    return metrics.snapshot()

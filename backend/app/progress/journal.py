@@ -1,12 +1,13 @@
 from datetime import date, datetime, timedelta, timezone
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Query
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import Date, cast, func, select
 
-from app.auth import Database, get_current_user
-from app.models import QuestCompletionRecord, User, UserProgress
+from app.accounts.session import CurrentUser
+from app.database.session import Database
+from app.database.models import QuestCompletionRecord, UserProgress
 
 router = APIRouter(prefix="/journal", tags=["Journal"])
 
@@ -36,7 +37,7 @@ class JournalResponse(BaseModel):
 @router.get("")
 def view_journal(
     db: Database,
-    user: Annotated[User, Depends(get_current_user)],
+    user: CurrentUser,
     before: Annotated[int | None, Query(ge=1)] = None,
 ) -> JournalResponse:
     today = datetime.now(timezone.utc).date()

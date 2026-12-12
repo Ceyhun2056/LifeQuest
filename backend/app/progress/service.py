@@ -1,14 +1,11 @@
-from typing import Annotated
+"""XP thresholds and transaction-scoped progress updates."""
 
-from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.orm import Session
 
-from app.auth import Database, get_current_user
-from app.models import User, UserProgress
-
-router = APIRouter(prefix="/progress", tags=["Progress"])
+from app.database.models import UserProgress
 
 QUEST_XP = {"easy": 10, "medium": 25, "hard": 50}
 
@@ -32,7 +29,7 @@ class ProgressResponse(BaseModel):
         return cls(total_xp=total_xp, level=level, next_level_xp=next_level_xp)
 
 
-def record_quest_completion(db: Database, user_id: int, difficulty: str) -> UserProgress:
+def record_quest_completion(db: Session, user_id: int, difficulty: str) -> UserProgress:
     # Accounts created before progress was initialized can still earn XP.
     db.execute(insert(UserProgress).values(user_id=user_id).on_conflict_do_nothing())
     progress = db.scalars(select(UserProgress).where(UserProgress.user_id == user_id).with_for_update()).one()
@@ -40,8 +37,3 @@ def record_quest_completion(db: Database, user_id: int, difficulty: str) -> User
     progress.completed_quests += 1
     progress.level = level_for_xp(progress.total_xp)
     return progress
-
-
-@router.get("")
-def view_progress(db: Database, user: Annotated[User, Depends(get_current_user)]) -> ProgressResponse:
-    return ProgressResponse.from_progress(db.get(UserProgress, user.id))

@@ -1,3 +1,5 @@
+"""FastAPI composition root and cross-cutting HTTP middleware."""
+
 from typing import Literal
 
 from fastapi import FastAPI, Request
@@ -6,15 +8,16 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from app.achievements import router as achievements_router
-from app.auth import router as auth_router
-from app.journal import router as journal_router
-from app.monitoring import metrics, router as monitoring_router
-from app.progress import router as progress_router
-from app.quest_recommendations import router as quest_recommendations_router
-from app.questline_drafts import router as questline_draft_router
-from app.questlines import router as questline_router
-from app.quests import router as quest_router
+from app.progress.achievements import router as achievements_router
+from app.accounts.routes import router as auth_router
+from app.progress.journal import router as journal_router
+from app.monitoring.metrics import metrics
+from app.monitoring.routes import router as monitoring_router
+from app.progress.routes import router as progress_router
+from app.ai.recommendations import router as quest_recommendations_router
+from app.ai.drafts import router as questline_draft_router
+from app.questlines.routes import router as questline_router
+from app.quests.routes import router as quest_router
 
 
 class HealthResponse(BaseModel):

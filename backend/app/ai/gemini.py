@@ -1,15 +1,15 @@
 import json
 import os
 import re
-from pathlib import Path
 
 import httpx
 from dotenv import load_dotenv
 from fastapi import HTTPException
 
-from app.monitoring import metrics
+from app.config import ENV_FILE
+from app.monitoring.metrics import metrics
+
 DEFAULT_MODEL = "gemini-3.1-flash-lite"
-ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
 
 
 def request_json(instruction: str, context: dict, schema: dict) -> str:

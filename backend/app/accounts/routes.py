@@ -1,89 +1,25 @@
+"""Account registration, login, profile updates, and logout."""
+
 from datetime import datetime, timedelta, timezone
-from hashlib import sha256
 from secrets import token_urlsafe
-from typing import Annotated, Literal
+from typing import Annotated
 
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
 from fastapi import APIRouter, Depends, HTTPException, Response, status
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, SecretStr
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.orm import Session
 
-from app.db import get_session
-from app.models import AccountSession, User, UserProgress
+from app.accounts.schemas import Account, AvatarUpdate, Login, Registration, SessionToken
+from app.accounts.session import CurrentUser, current_session, token_digest, unauthorized
+from app.database.models import AccountSession, User, UserProgress
+from app.database.session import Database
 
 router = APIRouter(prefix="/auth", tags=["Accounts"])
 hasher = PasswordHasher(memory_cost=19 * 1024, time_cost=2, parallelism=1)
+# Verify a hash for unknown users too so both login paths perform password verification.
 dummy_hash = hasher.hash(token_urlsafe(32))
 session_duration = timedelta(hours=8)
-bearer = HTTPBearer(auto_error=False)
-Database = Annotated[Session, Depends(get_session)]
-Credentials = Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]
-
-
-class Registration(BaseModel):
-    email: EmailStr
-    password: SecretStr = Field(min_length=15, max_length=128)
-
-
-class Login(BaseModel):
-    email: EmailStr
-    password: SecretStr = Field(min_length=1, max_length=128)
-
-
-Avatar = Literal["trailkeeper", "stargazer", "rune-scholar", "grove-scout"]
-
-
-class AvatarUpdate(BaseModel):
-    avatar: Avatar
-
-
-class Account(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    id: int
-    email: str
-    avatar: Avatar = "trailkeeper"
-
-
-class SessionToken(BaseModel):
-    access_token: str
-    token_type: Literal["bearer"] = "bearer"
-    expires_at: datetime
-
-
-def token_digest(token: str) -> str:
-    return sha256(token.encode()).hexdigest()
-
-
-def unauthorized(detail: str) -> HTTPException:
-    return HTTPException(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        detail=detail,
-        headers={"WWW-Authenticate": "Bearer"},
-    )
-
-
-def current_session(credentials: Credentials, db: Database) -> AccountSession:
-    if credentials is None or len(credentials.credentials) != 43:
-        raise unauthorized("A valid session is required.")
-
-    session = db.get(AccountSession, token_digest(credentials.credentials))
-    if session is None or session.expires_at <= datetime.now(timezone.utc):
-        raise unauthorized("A valid session is required.")
-    return session
-
-
-def get_current_user(
-    session: Annotated[AccountSession, Depends(current_session)], db: Database
-) -> User:
-    user = db.get(User, session.user_id)
-    if user is None:
-        raise unauthorized("A valid session is required.")
-    return user
 
 
 @router.post("/register", status_code=status.HTTP_201_CREATED)
@@ -127,12 +63,12 @@ def login(body: Login, db: Database, response: Response) -> SessionToken:
 
 
 @router.get("/me", response_model=Account)
-def get_account(user: Annotated[User, Depends(get_current_user)]) -> User:
+def get_account(user: CurrentUser) -> User:
     return user
 
 
 @router.patch("/me", response_model=Account)
-def update_avatar(body: AvatarUpdate, db: Database, user: Annotated[User, Depends(get_current_user)]) -> Account:
+def update_avatar(body: AvatarUpdate, db: Database, user: CurrentUser) -> Account:
     user.avatar = body.avatar
     profile = Account.model_validate(user)
     db.commit()

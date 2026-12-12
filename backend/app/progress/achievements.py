@@ -1,10 +1,9 @@
-from typing import Annotated
-
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter
 from pydantic import BaseModel
 
-from app.auth import Database, get_current_user
-from app.models import User, UserProgress
+from app.accounts.session import CurrentUser
+from app.database.session import Database
+from app.database.models import UserProgress
 
 router = APIRouter(prefix="/achievements", tags=["Achievements"])
 
@@ -17,7 +16,7 @@ class Achievement(BaseModel):
 
 
 @router.get("")
-def list_achievements(db: Database, user: Annotated[User, Depends(get_current_user)]) -> list[Achievement]:
+def list_achievements(db: Database, user: CurrentUser) -> list[Achievement]:
     progress = db.get(UserProgress, user.id)
     total_xp = progress.total_xp if progress else 0
     completed_quests = progress.completed_quests if progress else 0
