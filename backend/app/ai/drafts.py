@@ -6,7 +6,7 @@ from datetime import date, datetime, timedelta, timezone
 from fastapi import APIRouter, HTTPException
 
 from app.accounts.session import CurrentUser
-from app.ai.gemini import request_json
+from app.ai.groq import request_json
 from app.ai.schemas import DRAFT_SCHEMA, DraftRequest, GeneratedDraft, QuestlineDraft
 
 router = APIRouter(prefix="/ai", tags=["AI"])
@@ -29,7 +29,7 @@ def generate_draft(goal: str, today: date, deadline: date) -> GeneratedDraft:
         if dates != sorted(dates) or dates[0] < today or dates[-1] > deadline:
             raise ValueError("Draft deadlines are outside the requested order or range")
     except ValueError:
-        logger.warning("Gemini returned an unusable questline draft")
+        logger.warning("Groq returned an unusable questline draft")
         raise HTTPException(502, "The AI did not return a usable draft. Try again.") from None
     return draft
 

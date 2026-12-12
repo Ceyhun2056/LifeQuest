@@ -59,14 +59,14 @@ The editor saves date-only deadlines at 11:59 PM in the browser's time zone.
 The frontend has an optional live draft mode for eligible deployments.
 It is off by default. The live request uses the same-origin
 `/api/ai/questline-drafts` path, which Vite rewrites to FastAPI's
-`/ai/questline-drafts` route. The Gemini key belongs in the backend.
+`/ai/questline-drafts` route. The Groq key belongs in the backend.
 
 ## Browser tests
 
 Start FastAPI with a disposable PostgreSQL database and run migrations as
 described in the backend README. Use a test database because these journeys
 create accounts and saved quests. The tests use the sample draft and need no
-Gemini key.
+Groq key.
 
 From `frontend/`, run:
 

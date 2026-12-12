@@ -239,11 +239,22 @@ class BackendFlowTests(TestCase):
             "difficulty": "easy",
             "due_date": due.isoformat(),
         }]}
-        with patch.dict(os.environ, {"GEMINI_API_KEY": "test-placeholder", "GEMINI_MODEL": "test-model"}):
-            with patch("app.ai.gemini.httpx.post", return_value=self.gemini_reply(draft)):
+        with patch.dict(os.environ, {"GROQ_API_KEY": "test-placeholder", "GROQ_MODEL": "openai/gpt-oss-20b"}):
+            with patch("app.ai.groq.httpx.post", return_value=self.groq_reply(draft)) as provider:
                 result = self.result(self.client.post(
                     "/ai/questline-drafts", headers=headers, json={"goal": "Prepare for the exam"},
                 ), 200)
+        request = provider.call_args
+        self.assertEqual(request.args[0], "https://api.groq.com/openai/v1/chat/completions")
+        self.assertEqual(request.kwargs["headers"], {"Authorization": "Bearer test-placeholder"})
+        payload = request.kwargs["json"]
+        self.assertEqual(payload["model"], "openai/gpt-oss-20b")
+        self.assertEqual([message["role"] for message in payload["messages"]], ["system", "user"])
+        self.assertEqual(payload["response_format"]["type"], "json_schema")
+        structured_output = payload["response_format"]["json_schema"]
+        self.assertIs(structured_output["strict"], True)
+        self.assertIs(structured_output["schema"]["additionalProperties"], False)
+        self.assertIs(structured_output["schema"]["properties"]["quests"]["items"]["additionalProperties"], False)
         self.assertEqual(result["quests"], draft["quests"])
         self.assertEqual(self.result(self.client.get("/questlines", headers=headers), 200), [])
         self.assertEqual(self.result(self.client.get("/quests", headers=headers), 200), [])
@@ -260,15 +271,17 @@ class BackendFlowTests(TestCase):
         _, headers = self.account()
         path = "/ai/questline-drafts"
         body = {"goal": "Prepare for the exam"}
-        with patch.dict(os.environ, {"GEMINI_API_KEY": "test-placeholder", "GEMINI_MODEL": "test-model"}):
-            with patch("app.ai.gemini.httpx.post") as provider:
+        with patch.dict(os.environ, {"GROQ_API_KEY": "test-placeholder", "GROQ_MODEL": "openai/gpt-oss-20b"}):
+            with patch("app.ai.groq.httpx.post") as provider:
                 self.assertEqual(self.client.post(path, json=body).status_code, 401)
                 self.assertEqual(self.client.post(path, headers=headers, json={
                     **body, "target_date": "2000-01-01",
                 }).status_code, 422)
                 provider.assert_not_called()
 
-                provider.return_value = self.gemini_reply({"title": "Invalid", "quests": []})
+                provider.return_value = self.groq_reply({"title": "Invalid", "quests": []})
+                self.assertEqual(self.client.post(path, headers=headers, json=body).status_code, 502)
+                provider.return_value = self.groq_reply({}, finish_reason="length")
                 self.assertEqual(self.client.post(path, headers=headers, json=body).status_code, 502)
                 provider.side_effect = httpx.ReadTimeout("test provider timeout")
                 self.assertEqual(self.client.post(path, headers=headers, json=body).status_code, 504)
@@ -295,37 +308,35 @@ class BackendFlowTests(TestCase):
             "due_date": tomorrow,
         }
         before = self.result(self.client.get("/quests", headers=owner), 200)
-        with patch.dict(os.environ, {"GEMINI_API_KEY": "test-placeholder", "GEMINI_MODEL": "test-model"}):
-            with patch("app.ai.gemini.httpx.post") as provider:
+        with patch.dict(os.environ, {"GROQ_API_KEY": "test-placeholder", "GROQ_MODEL": "openai/gpt-oss-20b"}):
+            with patch("app.ai.groq.httpx.post") as provider:
                 self.assertEqual(self.client.post(path, json=request).status_code, 401)
                 self.assertEqual(self.client.post(path, headers=other, json=request).status_code, 404)
                 provider.assert_not_called()
-                provider.return_value = self.gemini_reply({"quests": [
+                provider.return_value = self.groq_reply({"quests": [
                     {**suggestion, "title": "SOLVE   practice problems"}, suggestion,
                     {**suggestion, "title": "Take a Timed Mock Exam"},
                 ]})
                 result = self.result(self.client.post(path, headers=owner, json=request), 200)
                 self.assertEqual(result, {"quests": [suggestion]})
-                contents = provider.call_args.kwargs["json"]["contents"]
-                context = json.loads(contents[0]["parts"][0]["text"])
+                payload = provider.call_args.kwargs["json"]
+                context = json.loads(payload["messages"][1]["content"])
                 self.assertEqual(context["goal"], "Prepare for the final")
                 self.assertEqual(context["completed_quests"], ["Read chapter three"])
                 self.assertEqual(context["active_quests"], ["Solve practice problems"])
-                provider.return_value = self.gemini_reply({"quests": [{**suggestion, "due_date": "2000-01-01"}]})
+                provider.return_value = self.groq_reply({"quests": [{**suggestion, "due_date": "2000-01-01"}]})
                 self.assertEqual(self.client.post(path, headers=owner, json=request).status_code, 502)
-                provider.return_value = self.gemini_reply({"quests": []})
+                provider.return_value = self.groq_reply({"quests": []})
                 self.assertEqual(self.result(self.client.post(path, headers=owner, json=request), 200), {"quests": []})
 
         self.assertEqual(self.result(self.client.get("/quests", headers=owner), 200), before)
 
     @staticmethod
-    def gemini_reply(draft):
+    def groq_reply(draft, finish_reason="stop"):
         return httpx.Response(
             200,
-            request=httpx.Request("POST", "https://generativelanguage.googleapis.com"),
-            json={"candidates": [{"finishReason": "STOP", "content": {
-                "parts": [{"text": json.dumps(draft)}],
-            }}]},
+            request=httpx.Request("POST", "https://api.groq.com/openai/v1/chat/completions"),
+            json={"choices": [{"finish_reason": finish_reason, "message": {"content": json.dumps(draft)}}]},
         )
 
     def test_journal_keeps_awarded_xp_and_avatar_is_private(self):

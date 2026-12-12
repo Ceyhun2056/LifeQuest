@@ -1,6 +1,7 @@
+"""Groq transport for LifeQuest structured generation."""
+
 import json
 import os
-import re
 
 import httpx
 from dotenv import load_dotenv
@@ -9,59 +10,62 @@ from fastapi import HTTPException
 from app.config import ENV_FILE
 from app.monitoring.metrics import metrics
 
-DEFAULT_MODEL = "gemini-3.1-flash-lite"
+DEFAULT_MODEL = "openai/gpt-oss-20b"
+CHAT_COMPLETIONS_URL = "https://api.groq.com/openai/v1/chat/completions"
 
 
 def request_json(instruction: str, context: dict, schema: dict) -> str:
     load_dotenv(ENV_FILE)
-    api_key = os.getenv("GEMINI_API_KEY", "").strip()
-    model = os.getenv("GEMINI_MODEL", "").strip() or DEFAULT_MODEL
-    if not api_key or not re.fullmatch(r"[a-zA-Z0-9._-]+", model):
-        metrics.record_gemini("not_configured")
+    api_key = os.getenv("GROQ_API_KEY", "").strip()
+    model = os.getenv("GROQ_MODEL", "").strip() or DEFAULT_MODEL
+    if not api_key:
+        metrics.record_ai_request("not_configured")
         raise HTTPException(503, "AI generation is not configured.")
 
     payload = {
-        "systemInstruction": {"parts": [{"text": instruction}]},
-        "contents": [{"parts": [{"text": json.dumps(context)}]}],
-        "generationConfig": {
-            "responseMimeType": "application/json",
-            "responseJsonSchema": schema,
-            "maxOutputTokens": 4096,
+        "model": model,
+        "messages": [
+            {"role": "system", "content": instruction},
+            {"role": "user", "content": json.dumps(context)},
+        ],
+        "response_format": {
+            "type": "json_schema",
+            "json_schema": {"name": "lifequest_result", "strict": True, "schema": schema},
         },
+        "max_completion_tokens": 4096,
     }
 
     try:
         response = httpx.post(
-            f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-            headers={"x-goog-api-key": api_key},
+            CHAT_COMPLETIONS_URL,
+            headers={"Authorization": f"Bearer {api_key}"},
             json=payload,
             timeout=20.0,
         )
         response.raise_for_status()
     except httpx.TimeoutException:
-        metrics.record_gemini("timeout")
+        metrics.record_ai_request("timeout")
         raise HTTPException(504, "AI generation timed out. Try again.") from None
     except httpx.HTTPStatusError as error:
         code = error.response.status_code
-        metrics.record_gemini("http_error", code)
+        metrics.record_ai_request("http_error", code)
         if code == 429 or code >= 500:
             raise HTTPException(503, "AI generation is temporarily unavailable. Try again.") from None
         raise HTTPException(502, "AI generation failed. Try again.") from None
     except httpx.RequestError:
-        metrics.record_gemini("network_error")
+        metrics.record_ai_request("network_error")
         raise HTTPException(502, "AI generation failed. Try again.") from None
 
     try:
-        candidate = response.json()["candidates"][0]
-        if candidate["finishReason"] != "STOP":
+        choice = response.json()["choices"][0]
+        if choice["finish_reason"] != "stop":
             raise ValueError("Generation did not finish")
-        parts = candidate["content"]["parts"]
-        result = "".join(part["text"] for part in parts if not part.get("thought"))
+        result = choice["message"]["content"]
         if not result.strip():
             raise ValueError("Empty generation result")
     except (ValueError, KeyError, IndexError, TypeError, AttributeError):
-        metrics.record_gemini("invalid_response")
+        metrics.record_ai_request("invalid_response")
         raise HTTPException(502, "The AI did not return a usable response. Try again.") from None
 
-    metrics.record_gemini("ok")
+    metrics.record_ai_request("ok")
     return result

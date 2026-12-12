@@ -66,7 +66,7 @@ class Monitor:
             "[ALERT] LifeQuest API: 5+ server errors in 5 minutes.",
             "[RECOVERED] LifeQuest API error count is below the alert threshold.",
         )
-        self.gemini_alert = Alert(
+        self.ai_alert = Alert(
             "[WARNING] LifeQuest AI: 3 consecutive requests failed.",
             "[RECOVERED] LifeQuest AI failure count is below the alert threshold.",
         )
@@ -108,7 +108,7 @@ class Monitor:
         self.quest_pending = new_failure or self.quest_pending
         now = self.clock()
         self.http_alert.update(current.http_5xx_last_5m >= 5, self.send, now)
-        self.gemini_alert.update(current.gemini_consecutive_failures >= 3, self.send, now)
+        self.ai_alert.update(current.gemini_consecutive_failures >= 3, self.send, now)
         self.quest_alert.update(self.quest_pending, self.send, now)
         if self.quest_alert.notified:
             self.quest_pending = False

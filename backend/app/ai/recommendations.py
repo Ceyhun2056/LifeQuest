@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 
 from app.database.session import Database
-from app.ai.gemini import request_json
+from app.ai.groq import request_json
 from app.database.models import Quest
 from app.ai.schemas import DRAFT_QUEST_SCHEMA, DraftQuest
 from app.questlines.schemas import PositiveId
@@ -19,12 +19,11 @@ MAX_SUGGESTIONS = 3
 HISTORY_LIMIT = 20
 RECOMMENDATION_SCHEMA = {
     "type": "object",
+    "additionalProperties": False,
     "required": ["quests"],
     "properties": {
         "quests": {
             "type": "array",
-            "minItems": 0,
-            "maxItems": MAX_SUGGESTIONS,
             "items": DRAFT_QUEST_SCHEMA,
         },
     },
@@ -56,7 +55,7 @@ def recommend_quests(body: RecommendationRequest, db: Database, user: CurrentUse
         .where(Quest.user_id == user.id, Quest.questline_id == line.id)
         .order_by(Quest.completed_at.desc().nulls_last(), Quest.id.desc())
     ).all()
-    db.rollback()  # Release the database connection before waiting on Gemini.
+    db.rollback()  # Release the database connection before waiting on Groq.
 
     completed = [title for title, completed_at in quests if completed_at is not None]
     active = [title for title, completed_at in quests if completed_at is None]
@@ -82,7 +81,7 @@ def recommend_quests(body: RecommendationRequest, db: Database, user: CurrentUse
         if any(not today <= quest.due_date <= deadline for quest in result.quests):
             raise ValueError("Recommendation deadline is outside the requested range")
     except ValueError:
-        logger.warning("Gemini returned unusable quest recommendations")
+        logger.warning("Groq returned unusable quest recommendations")
         raise HTTPException(502, "The AI did not return usable recommendations. Try again.") from None
 
     seen = {title_key(title) for title, _ in quests}

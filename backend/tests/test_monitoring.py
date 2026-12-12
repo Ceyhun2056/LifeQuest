@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.exc import SQLAlchemyError
 
 from app import main
-from app.ai.gemini import request_json
+from app.ai.groq import request_json
 from app.monitoring.telegram import Telegram, TelegramError
 from app.monitoring.worker import Alert, Monitor
 from app.monitoring.metrics import MonitoringMetrics
@@ -29,20 +29,26 @@ class MonitoringTests(TestCase):
             now[0] += 300
             self.assertEqual(client.get("/metrics", headers=headers).json()["http_5xx_last_5m"], 0)
 
-    def test_gemini_failure_streak_resets_on_success(self):
+    def test_groq_failure_streak_resets_on_success(self):
         metrics = MonitoringMetrics()
         request = httpx.Request("POST", "https://example.com")
         failure = httpx.Response(429, request=request)
         success = httpx.Response(200, request=request, json={
-            "candidates": [{"finishReason": "STOP", "content": {"parts": [{"text": "{}"}]}}],
+            "choices": [{"finish_reason": "stop", "message": {"content": "{}"}}],
         })
-        with patch.dict("os.environ", {"GEMINI_API_KEY": "local-test-key"}),                 patch("app.ai.gemini.metrics", metrics),                 patch("app.ai.gemini.httpx.post", side_effect=[failure, failure, failure, success]):
+        with (
+            patch.dict("os.environ", {"GROQ_API_KEY": "local-test-key", "GROQ_MODEL": ""}),
+            patch("app.ai.groq.metrics", metrics),
+            patch("app.ai.groq.httpx.post", side_effect=[failure, failure, failure, success]) as provider,
+        ):
             for _ in range(3):
-                with self.assertRaises(HTTPException):
+                with self.assertRaises(HTTPException) as error:
                     request_json("instruction", {}, {})
+                self.assertEqual(error.exception.status_code, 503)
             self.assertEqual(metrics.snapshot().gemini_consecutive_failures, 3)
             self.assertEqual(request_json("instruction", {}, {}), "{}")
             self.assertEqual(metrics.snapshot().gemini_consecutive_failures, 0)
+            self.assertEqual(provider.call_args.kwargs["json"]["model"], "openai/gpt-oss-20b")
 
     def test_independent_polls_trigger_all_five_alerts_and_recover(self):
         state = dict(instance_id="api", http_5xx_last_5m=0,

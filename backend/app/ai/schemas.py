@@ -8,22 +8,25 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_vali
 from app.quests.schemas import Difficulty, Title
 from app.validation import reject_null_characters
 
+# Groq constrains the structure. The response models below validate dates and counts.
 DRAFT_QUEST_SCHEMA = {
     "type": "object",
+    "additionalProperties": False,
     "required": ["title", "description", "difficulty", "due_date"],
     "properties": {
         "title": {"type": "string"},
         "description": {"type": "string"},
         "difficulty": {"type": "string", "enum": ["easy", "medium", "hard"]},
-        "due_date": {"type": "string", "format": "date"},
+        "due_date": {"type": "string", "description": "Calendar date in YYYY-MM-DD format"},
     },
 }
 DRAFT_SCHEMA = {
     "type": "object",
+    "additionalProperties": False,
     "required": ["title", "quests"],
     "properties": {
         "title": {"type": "string"},
-        "quests": {"type": "array", "minItems": 1, "maxItems": 8, "items": DRAFT_QUEST_SCHEMA},
+        "quests": {"type": "array", "items": DRAFT_QUEST_SCHEMA},
     },
 }
 

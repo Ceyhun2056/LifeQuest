@@ -3,7 +3,7 @@
 LifeQuest is a productivity web app for students and anyone who wants to break
 a goal into manageable tasks. Users create quests, organize them into questlines,
 and earn XP as they finish them. They can track progress in the Adventure
-Journal, choose a pixel-art character, and use Gemini to draft a questline or
+Journal, choose a pixel-art character, and use Groq to draft a questline or
 suggest what to do next.
 
 **CSCI 3509 Intro to Software Engineering, Group 7**
@@ -71,11 +71,12 @@ Register a test account with a password of at least 15 characters, then sign in.
 On macOS or Linux, use `python3.12` to create the virtual environment,
 `./.venv/bin/python` to run backend commands, and `npm` for frontend commands.
 
-### 4. Enable live Gemini and Telegram monitoring
+### 4. Enable live Groq and Telegram monitoring
 
-For Gemini, add `GEMINI_API_KEY` in `backend/.env` and restart the API.
-The optional `GEMINI_MODEL` setting overrides the default
-`gemini-3.1-flash-lite`. To enable live **Generate draft** in the frontend,
+Create an [API key in the Groq console](https://console.groq.com/keys),
+add it as `GROQ_API_KEY` in `backend/.env`, and restart the API.
+The optional `GROQ_MODEL` setting defaults to `openai/gpt-oss-20b`.
+Choose a model that supports strict JSON schemas when overriding the default. To enable live **Generate draft** in the frontend,
 set this in the frontend terminal before starting or restarting Vite:
 
 ```powershell
@@ -84,7 +85,7 @@ npm.cmd run dev
 ```
 
 The draft editor offers a labeled sample when live drafts are disabled.
-Open a saved questline to try **Get suggestions** with a configured Gemini key.
+Open a saved questline to try **Get suggestions** with a configured Groq key.
 
 For Telegram, add your bot as a channel administrator with permission to post.
 Set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in `backend/.env`. For a
@@ -131,14 +132,14 @@ and [enhancement designs](https://www.figma.com/design/FgaIHwA3W78LLtwBGSg9lW?no
 | API and validation | Python, FastAPI, Uvicorn, Pydantic |
 | Data | PostgreSQL, SQLAlchemy, psycopg, Alembic |
 | Authentication | Argon2id password hashing and bearer sessions |
-| Integrations | Google Gemini API, Telegram Bot API, HTTPX |
+| Integrations | Groq API, Telegram Bot API, HTTPX |
 | Design, collaboration, and tests | Figma, GitHub, Python unittest, Playwright |
 
 ```mermaid
 flowchart LR
     UI["React frontend"] -->|JSON over HTTP| API["FastAPI backend"]
     API -->|SQLAlchemy and psycopg| DB[("PostgreSQL")]
-    API -->|Drafts and suggestions| AI["Google Gemini API"]
+    API -->|Drafts and suggestions| AI["Groq API"]
 ```
 
 Vite forwards `/auth` unchanged and removes the `/api` prefix from feature
@@ -374,14 +375,14 @@ sequenceDiagram
     W-->>U: Show completed quest and updated XP
 ```
 
-### Generate, review, and save a Gemini draft
+### Generate, review, and save a Groq draft
 
 ```mermaid
 sequenceDiagram
     actor U as User
     participant W as React app
     participant A as FastAPI
-    participant G as Gemini
+    participant G as Groq
     participant D as PostgreSQL
     U->>W: Enter a goal and optional target date
     W->>A: POST /ai/questline-drafts
@@ -409,8 +410,11 @@ flowchart LR
 | API health, checked every 30 seconds | Three consecutive failed checks |
 | Database health, checked every 60 seconds | Two consecutive failed checks |
 | API errors | Five or more HTTP 5xx responses in five minutes |
-| Gemini requests | Three consecutive failures |
+| Groq requests | Three consecutive failures |
 | Quest completion | The failed transaction counter increases |
+
+The `/metrics` response keeps the original `gemini_consecutive_failures` field
+for existing Telegram workers. The value tracks Groq requests on this branch.
 
 The worker polls `/metrics` every 30 seconds for the last three signals.
 It rate-limits repeat alerts and posts a recovery when the condition clears.
@@ -428,7 +432,7 @@ status information without including private goal or quest text.
   `npm run build` to type-check and build the frontend.
 - **Manual checks.** Create a questline, complete a Medium quest, and confirm
   that the dashboard adds 25 XP and the Adventure Journal shows the completion.
-  Check a live Gemini draft separately from the sample. Use `--test-alert`
+  Check a live Groq draft separately from the sample. Use `--test-alert`
   to verify delivery to your channel, then stop and restart FastAPI with the
   worker running to check an outage alert and recovery.
 
@@ -439,5 +443,5 @@ details, and the [frontend guide](frontend/README.md) for routes and tests.
 
 | Team member | Contributions |
 | --- | --- |
-| Jeyhun Naghiyev | Led backend architecture, PostgreSQL and migrations, authentication and quest APIs, the Gemini integration, Telegram monitoring, and backend testing. |
+| Jeyhun Naghiyev | Led backend architecture, PostgreSQL and migrations, authentication and quest APIs, the AI integration, Telegram monitoring, and backend testing. |
 | Mahammad Mammadli | Led frontend development and UI/UX, including the dashboard, quest and questline views, the journal, character selection, and browser testing. |

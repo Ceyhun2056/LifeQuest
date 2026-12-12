@@ -19,6 +19,7 @@ def log_event(event: str, level: int = logging.INFO, **fields: str | int) -> Non
 class MetricsSnapshot(BaseModel):
     instance_id: str
     http_5xx_last_5m: NonNegativeInt
+    # Preserve the metrics field used by existing Telegram workers.
     gemini_consecutive_failures: NonNegativeInt
     quest_completion_failures: NonNegativeInt
 
@@ -29,7 +30,7 @@ class MonitoringMetrics:
         self._lock = Lock()
         self._instance_id = uuid4().hex
         self._server_errors = deque()
-        self._gemini_failures = 0
+        self._ai_failures = 0
         self._completion_failures = 0
 
     def record_http_error(self, status: int, route: str) -> None:
@@ -40,12 +41,12 @@ class MonitoringMetrics:
                 self._server_errors.append(now)
         log_event("http_error", logging.WARNING, status=status, route=route)
 
-    def record_gemini(self, outcome: str, status: int | None = None) -> None:
+    def record_ai_request(self, outcome: str, status: int | None = None) -> None:
         if outcome != "not_configured":
             with self._lock:
-                self._gemini_failures = 0 if outcome == "ok" else self._gemini_failures + 1
+                self._ai_failures = 0 if outcome == "ok" else self._ai_failures + 1
         fields = {} if status is None else {"status": status}
-        log_event("gemini_request", logging.INFO if outcome == "ok" else logging.WARNING, outcome=outcome, **fields)
+        log_event("groq_request", logging.INFO if outcome == "ok" else logging.WARNING, outcome=outcome, **fields)
 
     def record_completion_failure(self) -> None:
         with self._lock:
@@ -62,7 +63,7 @@ class MonitoringMetrics:
             return MetricsSnapshot(
                 instance_id=self._instance_id,
                 http_5xx_last_5m=len(self._server_errors),
-                gemini_consecutive_failures=self._gemini_failures,
+                gemini_consecutive_failures=self._ai_failures,
                 quest_completion_failures=self._completion_failures,
             )
 
