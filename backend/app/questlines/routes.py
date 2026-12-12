@@ -81,7 +81,7 @@ def delete_questline(questline_id: QuestId, db: Database, user: CurrentUser) -> 
     questline = get_owned_questline(db, user, questline_id, lock=True)
     db.execute(
         update(Quest).where(Quest.questline_id == questline.id, Quest.user_id == user.id)
-        .values(questline_id=None, position=None)
+        .values(questline_id=None, position=None, milestone=False)
     )
     db.delete(questline)
     db.commit()

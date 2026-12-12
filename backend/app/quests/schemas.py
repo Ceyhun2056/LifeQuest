@@ -12,6 +12,7 @@ from app.validation import reject_null_characters
 QuestId = Annotated[int, Path(gt=0, le=2_147_483_647)]
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 Difficulty = Literal["easy", "medium", "hard"]
+Repeat = Literal["daily", "weekly"]
 
 
 class QuestCreate(BaseModel):
@@ -28,7 +29,12 @@ class QuestCreate(BaseModel):
         return reject_null_characters(value)
 
 
-class QuestUpdate(QuestCreate):
+class StandaloneQuestCreate(QuestCreate):
+    repeat: Repeat | None = None
+
+
+class QuestUpdate(StandaloneQuestCreate):
+    milestone: bool = False
     title: Title | None = None
     difficulty: Difficulty | None = None
 
@@ -50,6 +56,8 @@ class QuestResponse(BaseModel):
     due_at: datetime | None
     questline_id: int | None
     position: int | None
+    repeat: Repeat | None
+    milestone: bool
     completed_at: datetime | None
     created_at: datetime
 
@@ -62,3 +70,4 @@ class QuestResponse(BaseModel):
 class QuestCompletion(BaseModel):
     quest: QuestResponse
     progress: ProgressResponse
+    leveled_up: bool = False

@@ -43,6 +43,6 @@ export async function deleteQuest(token: string, id: number): Promise<void> {
   await request(token, `/${id}`, { method: 'DELETE' })
 }
 
-export async function completeQuest(token: string, id: number): Promise<{ quest: Quest; progress: Progress }> {
+export async function completeQuest(token: string, id: number): Promise<{ quest: Quest; progress: Progress; leveled_up: boolean }> {
   return (await request(token, `/${id}/complete`, { method: 'POST' })).json()
 }

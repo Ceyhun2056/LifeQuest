@@ -65,6 +65,64 @@ class BackendFlowTests(TestCase):
             "/quests", headers=headers, json={"title": title, "difficulty": difficulty},
         ), 201)
 
+    def test_recurring_quest_schedules_one_new_occurrence_per_completion(self):
+        _, headers = self.account()
+        data = {"title": "Review notes", "difficulty": "easy", "repeat": "daily"}
+        self.assertEqual(self.client.post("/quests", headers=headers, json=data).status_code, 422)
+
+        overdue = datetime.now(timezone.utc) - timedelta(days=3, hours=1)
+        data["due_at"] = overdue.isoformat()
+        first = self.result(self.client.post("/quests", headers=headers, json=data), 201)
+        member = {"title": "Study", "quest_ids": [first["id"]]}
+        self.assertEqual(self.client.post("/questlines", headers=headers, json=member).status_code, 409)
+        path = f"/quests/{first['id']}/complete"
+        for _ in range(2):
+            result = self.result(self.client.post(path, headers=headers), 200)
+            self.assertEqual(result["progress"]["total_xp"], 10)
+
+        second, completed = self.result(self.client.get("/quests", headers=headers), 200)
+        self.assertEqual(completed["id"], first["id"])
+        self.assertEqual(second["repeat"], "daily")
+        self.assertEqual(datetime.fromisoformat(second["due_at"]), overdue + timedelta(days=4))
+        self.assertIsNone(second["completed_at"])
+
+    def test_questline_milestone_reward_and_weekly_recap(self):
+        _, headers = self.account()
+        _, other = self.account()
+        preferences = {"theme": "moonlit", "motion": "reduced", "cosmetic": "frame"}
+        self.assertEqual(self.client.put("/preferences", headers=headers, json=preferences).status_code, 403)
+        templates = self.result(self.client.get("/questline-templates", headers=headers), 200)
+        study = templates[0]
+        tomorrow = datetime.now(timezone.utc) + timedelta(days=1)
+        study["quests"][0]["due_at"] = tomorrow.isoformat()
+        line = self.result(self.client.post("/questlines", headers=headers, json={
+            field: study[field] for field in ("title", "goal", "quests")
+        }), 201)
+        line_path = f"/questlines/{line['id']}"
+        self.assertTrue(line["quests"][1]["milestone"])
+        reordered = self.result(self.client.put(line_path + "/quests", headers=headers, json={
+            "quest_ids": [step["id"] for step in reversed(line["quests"])]
+        }), 200)
+        self.assertTrue(reordered["quests"][1]["milestone"])
+        planner = self.result(self.client.get("/planner?time_zone=Asia/Baku", headers=headers), 200)
+        self.assertEqual([quest["id"] for quest in planner["quests"]], [line["quests"][0]["id"]])
+        self.assertEqual(self.result(self.client.get("/planner", headers=other), 200)["quests"], [])
+
+        for step in reordered["quests"]:
+            self.result(self.client.post(f"/quests/{step['id']}/complete", headers=headers), 200)
+
+        self.assertEqual(self.client.delete(line_path, headers=headers).status_code, 204)
+        self.assertEqual(self.result(self.client.put("/preferences", headers=headers, json=preferences), 200), preferences)
+        self.assertEqual(self.result(self.client.get("/preferences", headers=headers), 200), preferences)
+        planner = self.result(self.client.get("/planner", headers=headers), 200)
+        self.assertEqual(planner["recap"], {
+            "quests_completed": 3, "xp_earned": 85, "questlines_advanced": 1, "questlines_finished": 1,
+        })
+        badges = {badge["id"]: badge for badge in self.result(self.client.get("/achievements", headers=headers), 200)}
+        self.assertTrue(badges["trails-end"]["earned"])
+        self.assertEqual((badges["hard-road"]["current"], badges["hard-road"]["target"]), (1, 5))
+        self.assertEqual(self.client.get("/planner?time_zone=invalid", headers=headers).status_code, 422)
+
     def test_session_requires_login_and_is_revoked_at_logout(self):
         account, headers = self.account()
         self.assertEqual(self.client.get("/auth/me").status_code, 401)
@@ -147,7 +205,6 @@ class BackendFlowTests(TestCase):
 
         def earned(headers):
             badges = self.result(self.client.get("/achievements", headers=headers), 200)
-            self.assertEqual(len(badges), 3)
             return {badge["id"] for badge in badges if badge["earned"]}
 
         self.assertEqual(earned(owner), set())
@@ -164,10 +221,10 @@ class BackendFlowTests(TestCase):
             quest_id = self.quest(owner, f"Milestone quest {index}", difficulty)["id"]
             self.result(self.client.post(f"/quests/{quest_id}/complete", headers=owner), 200)
             if index in (4, 5, 14):
-                expected = {"first-quest"} if index == 4 else {"first-quest", "trailblazer"}
+                expected = {"first-quest"} if index == 4 else {"first-quest", "trailblazer", "hard-road"}
                 self.assertEqual(earned(owner), expected)
 
-        all_badges = {"first-quest", "trailblazer", "questmaster"}
+        all_badges = {"first-quest", "trailblazer", "questmaster", "hard-road"}
         self.assertEqual(earned(owner), all_badges)
         self.assertEqual(self.client.delete(f"/quests/{quest_id}", headers=owner).status_code, 204)
         self.assertEqual(earned(owner), all_badges)

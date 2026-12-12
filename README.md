@@ -161,12 +161,16 @@ erDiagram
     USERS ||--o{ QUESTS : owns
     USERS ||--o| USER_PROGRESS : tracks
     USERS ||--o{ QUEST_COMPLETIONS : records
+    USERS ||--o{ EARNED_ACHIEVEMENTS : unlocks
     QUESTLINES o|--o{ QUESTS : groups
     USERS {
         int id PK
         string email UK
         string password_hash
         string avatar
+        string theme
+        string motion
+        string cosmetic
     }
     ACCOUNT_SESSIONS {
         string token_hash PK
@@ -187,6 +191,8 @@ erDiagram
         string title
         string description
         string difficulty
+        string repeat
+        bool milestone
         timestamptz due_at
         timestamptz completed_at
     }
@@ -202,6 +208,12 @@ erDiagram
         string title
         timestamptz completed_at
         int xp
+        int questline_id
+        bool finished_questline
+    }
+    EARNED_ACHIEVEMENTS {
+        int user_id PK, FK
+        string achievement_id PK
     }
 ```
 
@@ -213,9 +225,20 @@ erDiagram
   commits the quest status, account progress, and journal record together.
 - **History.** Completed quest snapshots retain the title and XP even if the
   quest is later edited or deleted. Achievements are calculated from account
-  progress. The schema has no separate achievements table.
+  progress and completion history. A permanent award records the first
+  completed questline so deleting the questline preserves the reward.
 - **Migrations.** Alembic manages the schema and records its revision in
   `alembic_version`. Revision `0004` adds avatar selection and journal records.
+  Revision `0005` adds preferences, recurrence, milestones, and questline
+  completion snapshots. Existing questline completions can earn Trail’s End
+  during migration. Weekly questline counts use snapshots captured from this
+  revision onward.
+
+The recurrence rule keeps one upcoming standalone occurrence at a time.
+Completion schedules the next daily or weekly deadline on the original UTC
+cadence, skipping elapsed deadlines. Each occurrence awards XP separately.
+The planner reads the upcoming seven days in the supplied time zone and
+recaps activity from today and the previous six calendar days.
 
 Connect to the configured database using pgAdmin or `psql` to inspect it.
 Inside `psql`, run `\dt` to list tables and `\d quests` to see quest columns

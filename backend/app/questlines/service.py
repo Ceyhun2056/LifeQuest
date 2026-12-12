@@ -53,13 +53,23 @@ def set_membership(db: Session, questline: Questline, quest_ids: list[int]) -> N
     if any(quest.questline_id not in (None, questline.id) for quest in selected):
         raise HTTPException(status.HTTP_409_CONFLICT, "A quest already belongs to another questline.")
 
+    if any(quest.repeat for quest in selected):
+        raise HTTPException(status.HTTP_409_CONFLICT, "Recurring quests cannot join a questline.")
+
     # Clear old positions before assigning new ones to allow swaps under the unique constraint.
     for quest in by_id.values():
         if quest.questline_id == questline.id:
             quest.questline_id = None
             quest.position = None
+            if quest.id not in quest_ids:
+                quest.milestone = False
+    # Clear milestones while the selected quests are temporarily detached.
+    milestones = {quest.id for quest in selected if quest.milestone}
+    for quest in selected:
+        quest.milestone = False
     db.flush()
 
     for position, quest in enumerate(selected, 1):
         quest.questline_id = questline.id
         quest.position = position
+        quest.milestone = quest.id in milestones

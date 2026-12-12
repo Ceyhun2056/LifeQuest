@@ -10,6 +10,8 @@ import { deadlineLabel, rewards } from '../quests/questPresentation'
 import { useApiRequest } from '../../shared/hooks/useApiRequest'
 import { getProgress, type Progress } from '../progress/progressApi'
 
+import { LevelUpPostcard } from '../progress/LevelUpPostcard'
+
 type Session = { avatar: Avatar; token: string; onUnauthorized: () => void }
 type DashboardData = { progress: Progress; quests: Quest[]; questline?: Questline }
 
@@ -63,6 +65,7 @@ function LiveDashboard({ initial, token, avatar, onUnauthorized }: Session & { i
   const [data, setData] = useState(initial)
   const [pending, setPending] = useState<number>()
   const [error, setError] = useState('')
+  const [celebration, setCelebration] = useState<Progress>()
   const [completedHere, setCompletedHere] = useState<number[]>([])
   const activeCount = data.quests.filter((quest) => !quest.completed_at).length
   const board = data.quests.filter((quest) => !quest.completed_at || completedHere.includes(quest.id)).slice(0, 3)
@@ -85,6 +88,7 @@ function LiveDashboard({ initial, token, avatar, onUnauthorized }: Session & { i
           } : line,
         }
       })
+      if (result.leveled_up) setCelebration(result.progress)
       setCompletedHere((ids) => [...ids, quest.id])
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) onUnauthorized()
@@ -97,6 +101,7 @@ function LiveDashboard({ initial, token, avatar, onUnauthorized }: Session & { i
   return (
     <>
       <CharacterProgress progress={data.progress} avatar={avatar} />
+      {celebration && <LevelUpPostcard progress={celebration} avatar={avatar} onClose={() => setCelebration(undefined)} />}
       <div className="dashboard-grid">
         <section className="panel quest-board" aria-labelledby="quest-board-title">
           <div className="board-heading"><h2 id="quest-board-title">Quest board</h2><Link className="button" to="/quests">View all</Link></div>

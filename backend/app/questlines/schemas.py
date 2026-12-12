@@ -36,9 +36,13 @@ class QuestlineFields(BaseModel):
         return reject_null_characters(value)
 
 
+class QuestlineStepCreate(QuestCreate):
+    milestone: bool = False
+
+
 class QuestlineCreate(QuestlineFields, QuestMembership):
     quest_ids: list[PositiveId] = Field(default_factory=list)
-    quests: list[QuestCreate] = Field(default_factory=list)
+    quests: list[QuestlineStepCreate] = Field(default_factory=list)
 
 
 class QuestlineUpdate(QuestlineFields):

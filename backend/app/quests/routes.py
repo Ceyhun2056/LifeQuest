@@ -6,15 +6,17 @@ from sqlalchemy import select
 from app.accounts.session import CurrentUser
 from app.database.models import Quest
 from app.database.session import Database
-from app.quests.schemas import QuestCompletion, QuestCreate, QuestId, QuestResponse, QuestUpdate
+from app.quests.schemas import QuestCompletion, QuestId, QuestResponse, QuestUpdate, StandaloneQuestCreate
+from app.quests.recurrence import validate_schedule
 from app.quests.service import complete_owned_quest, get_owned_quest
 
 router = APIRouter(prefix="/quests", tags=["Quests"])
 
 
 @router.post("", response_model=QuestResponse, status_code=status.HTTP_201_CREATED)
-def create_quest(body: QuestCreate, db: Database, user: CurrentUser) -> QuestResponse:
+def create_quest(body: StandaloneQuestCreate, db: Database, user: CurrentUser) -> QuestResponse:
     quest = Quest(user_id=user.id, **body.model_dump())
+    validate_schedule(quest)
     db.add(quest)
     db.flush()
     response = QuestResponse.model_validate(quest)
@@ -43,6 +45,7 @@ def update_quest(quest_id: QuestId, body: QuestUpdate, db: Database, user: Curre
     quest = get_owned_quest(db, user, quest_id, lock=True)
     for name, value in body.model_dump(exclude_unset=True).items():
         setattr(quest, name, value)
+    validate_schedule(quest)
     response = QuestResponse.model_validate(quest)
     db.commit()
     return response

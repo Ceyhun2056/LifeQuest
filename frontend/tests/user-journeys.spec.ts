@@ -123,3 +123,24 @@ test('shows journal progress and restores the chosen character across sessions',
   await signIn(page, email)
   await expect(page.getByAltText('Stargazer and a companion on Willow Trail')).toBeVisible()
 })
+
+test('opens a static level-up postcard when reduced motion is enabled', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await registerAndSignIn(page)
+  for (const title of ['First challenge', 'Second challenge']) {
+    await page.getByRole('link', { name: '+ New quest', exact: true }).filter({ visible: true }).first().click()
+    await page.getByLabel('Title', { exact: true }).fill(title)
+    await page.getByRole('button', { name: 'hard', exact: true }).click()
+    await page.getByRole('button', { name: 'Create quest', exact: true }).click()
+    await nav(page, 'Dashboard').click()
+    await page.getByRole('checkbox', { name: `Mark "${title}" complete` }).click()
+    await expect(page.getByRole('checkbox', { name: `${title} completed` })).toBeChecked()
+  }
+
+  const postcard = page.getByRole('dialog', { name: 'Level up!' })
+  await expect(postcard.getByText('Trailkeeper reached Level 2.')).toBeVisible()
+  await expect(postcard).toHaveCSS('animation-name', 'none')
+  await postcard.getByRole('button', { name: 'Keep exploring' }).click()
+  await expect(postcard).toBeHidden()
+  await expect(page.getByRole('heading', { name: 'Level 2' })).toBeVisible()
+})
