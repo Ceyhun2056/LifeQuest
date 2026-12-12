@@ -10,9 +10,11 @@ from pydantic import (
     field_validator,
 )
 from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.auth import Database, get_current_user
 from app.models import Quest, QuestCompletionRecord, User, UserProgress
+from app.monitoring import metrics
 from app.progress import QUEST_XP, ProgressResponse, record_quest_completion
 
 router = APIRouter(prefix="/quests", tags=["Quests"])
@@ -121,24 +123,29 @@ def update_quest(quest_id: QuestId, body: QuestUpdate, db: Database, user: Curre
 
 @router.post("/{quest_id}/complete")
 def complete_quest(quest_id: QuestId, db: Database, user: CurrentUser) -> QuestCompletion:
-    quest = get_owned_quest(db, user, quest_id, lock=True)
-    if quest.completed_at is None:
-        quest.completed_at = datetime.now(timezone.utc)
-        progress = record_quest_completion(db, user.id, quest.difficulty)
-        db.add(QuestCompletionRecord(
-            user_id=user.id,
-            title=quest.title,
-            completed_at=quest.completed_at,
-            xp=QUEST_XP[quest.difficulty],
-        ))
-    else:
-        progress = db.get(UserProgress, user.id)
+    try:
+        quest = get_owned_quest(db, user, quest_id, lock=True)
+        if quest.completed_at is None:
+            quest.completed_at = datetime.now(timezone.utc)
+            progress = record_quest_completion(db, user.id, quest.difficulty)
+            db.add(QuestCompletionRecord(
+                user_id=user.id,
+                title=quest.title,
+                completed_at=quest.completed_at,
+                xp=QUEST_XP[quest.difficulty],
+            ))
+        else:
+            progress = db.get(UserProgress, user.id)
 
-    response = QuestCompletion(
-        quest=QuestResponse.model_validate(quest),
-        progress=ProgressResponse.from_progress(progress),
-    )
-    db.commit()
+        response = QuestCompletion(
+            quest=QuestResponse.model_validate(quest),
+            progress=ProgressResponse.from_progress(progress),
+        )
+        db.commit()
+    except SQLAlchemyError:
+        metrics.record_completion_failure()
+        db.rollback()
+        raise HTTPException(500, "Quest completion could not be saved.") from None
     return response
 
 

@@ -188,3 +188,40 @@ Previously deleted quests cannot be reconstructed.
 Use `PATCH /auth/me` with `{"avatar":"stargazer"}` to select a character.
 The other choices are `trailkeeper`, `rune-scholar` and `grove-scout`.
 `GET /auth/me` includes the saved avatar.
+
+## Telegram monitoring (FR-14)
+
+From `backend/`, put your BotFather token in `TELEGRAM_BOT_TOKEN` in the local
+`.env`. Create a separate random token for `MONITOR_METRICS_TOKEN`. The API
+and worker must read the same monitoring token. Use placeholders in Git.
+
+Give the bot **Post Messages** administrator permission in the team channel.
+For a private channel, post a short message there after adding the bot, then run
+the first command below to find the numeric ID. Put that ID in
+`TELEGRAM_CHAT_ID`. A public channel can use its `@username`.
+
+```powershell
+.\.venv\Scripts\python.exe -m app.monitor_worker --find-channel
+.\.venv\Scripts\python.exe -m app.monitor_worker --test-alert
+.\.venv\Scripts\python.exe -m app.monitor_worker
+```
+
+Run FastAPI and the worker in separate terminals. Set `MONITOR_API_URL` if
+the API uses a different port. Keep the worker running while restarting the
+API so it can report an outage and recovery. Run one API process and one
+monitoring worker per deployment. The counters and alert state are in memory.
+
+| Check | Alert condition |
+| --- | --- |
+| `/health`, every 30 s | Three consecutive failed checks |
+| `/health/db`, every 60 s | Two consecutive failed PostgreSQL checks |
+| `/metrics`, every 30 s | Five HTTP 5xx responses within five minutes |
+| `/metrics`, every 30 s | Three consecutive failed Gemini requests |
+| `/metrics`, every 30 s | An increase in failed quest-completion transactions |
+
+`/metrics` requires `Authorization: Bearer <MONITOR_METRICS_TOKEN>`. The
+API logs JSON events with technical status information. The worker posts one
+alert per active incident, rate-limits repeats of the same rule to five minutes,
+and posts a recovery when the condition clears. Alerts contain no account,
+goal, or quest text. To verify the outage flow, stop FastAPI locally, wait
+for the alert, then restart it while leaving the worker running.
