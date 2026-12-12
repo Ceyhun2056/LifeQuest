@@ -16,3 +16,7 @@
   .achievement-grid { grid-template-columns: 1fr; }
   .achievement-card { min-height: auto; }
 }
+
+.achievement-icon img { width: 46px; height: 46px; object-fit: contain; }
+.badge-progress { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; width: 100%; gap: 10px; margin-top: 12px; font: 700 12px var(--font-mono); }
+.reward-info { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; width: 100%; gap: 8px; margin-top: 12px; font-size: 14px; }

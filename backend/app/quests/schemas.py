@@ -71,3 +71,4 @@ class QuestCompletion(BaseModel):
     quest: QuestResponse
     progress: ProgressResponse
     leveled_up: bool = False
+    next_quest: QuestResponse | None = None

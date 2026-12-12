@@ -1,7 +1,8 @@
+import { TrailEmptyState } from '../../shared/ui/TrailEmptyState'
 import { ApiError } from '../../shared/api/client'
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { deleteQuest, getQuest, listQuests, saveQuest, type Difficulty, type Quest, type QuestFields } from './questApi'
+import { deleteQuest, getQuest, listQuests, saveQuest, type Difficulty, type Quest, type QuestFields, type Repeat } from './questApi'
 import { deadlineLabel, rewards } from './questPresentation'
 import { useApiRequest } from '../../shared/hooks/useApiRequest'
 import scrollIcon from './quest-scroll.svg'
@@ -26,6 +27,8 @@ function localDeadline(dueAt: string) {
 
 function QuestForm({ quest, token, onUnauthorized }: { quest?: Quest; token: string; onUnauthorized: () => void }) {
   const navigate = useNavigate()
+  const canRepeat = quest?.questline_id == null && !quest?.completed_at
+  const [repeat, setRepeat] = useState<Repeat | null>(quest?.repeat ?? null)
   const [difficulty, setDifficulty] = useState<Difficulty>(quest?.difficulty ?? 'medium')
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
@@ -42,6 +45,11 @@ function QuestForm({ quest, token, onUnauthorized }: { quest?: Quest; token: str
 
     const description = String(fields.get('description')).trim() || null
     const due = String(fields.get('deadline'))
+    if (repeat && !due) {
+      setError('Choose a deadline for a recurring quest.')
+      return
+    }
+    const milestone = fields.has('milestone')
     const originalDue = quest?.due_at ?? null
     const dueAt = due ? (originalDue && due === localDeadline(originalDue) ? originalDue : new Date(due).toISOString()) : null
     const payload: Partial<QuestFields> = quest
@@ -50,8 +58,10 @@ function QuestForm({ quest, token, onUnauthorized }: { quest?: Quest; token: str
           ...(description !== quest.description && { description }),
           ...(difficulty !== quest.difficulty && { difficulty }),
           ...(dueAt !== originalDue && { due_at: dueAt }),
+          ...(canRepeat && repeat !== (quest.repeat ?? null) && { repeat }),
+          ...(quest.questline_id !== null && milestone !== Boolean(quest.milestone) && { milestone }),
         }
-      : { title, description, difficulty, due_at: dueAt }
+      : { title, description, difficulty, due_at: dueAt, repeat }
     setPending(true)
     setError('')
     try {
@@ -72,7 +82,7 @@ function QuestForm({ quest, token, onUnauthorized }: { quest?: Quest; token: str
         <fieldset className="quest-fields" disabled={pending}>
           <label>Title<input name="title" required maxLength={200} defaultValue={quest?.title} placeholder="Review Week 9 problems" /></label>
           <label>Description<textarea name="description" rows={3} defaultValue={quest?.description ?? ''} placeholder="Add details about the quest" /></label>
-          <label>Deadline<input name="deadline" type="datetime-local" defaultValue={quest?.due_at ? localDeadline(quest.due_at) : ''} /></label>
+          <label>Deadline<input name="deadline" type="datetime-local" required={Boolean(repeat)} defaultValue={quest?.due_at ? localDeadline(quest.due_at) : ''} /></label>
           <fieldset>
             <legend>Difficulty</legend>
             <div className="quest-actions">
@@ -82,6 +92,18 @@ function QuestForm({ quest, token, onUnauthorized }: { quest?: Quest; token: str
               ))}
             </div>
           </fieldset>
+          {canRepeat && <fieldset>
+            <legend>Repeat</legend>
+            <div className="quest-actions">
+              {([null, 'daily', 'weekly'] as const).map((value) => <button key={value ?? 'none'} type="button"
+                className={`button ${repeat === value ? 'button-primary' : ''}`} aria-pressed={repeat === value}
+                onClick={() => setRepeat(value)}>{value === 'daily' ? 'Daily' : value === 'weekly' ? 'Weekly' : 'Never'}</button>)}
+            </div>
+            {repeat && <p>The next occurrence appears when you complete this quest.</p>}
+          </fieldset>}
+          {quest?.questline_id != null && <label className="milestone-control">
+            <input type="checkbox" name="milestone" defaultChecked={quest.milestone} /> Mark as a milestone
+          </label>}
           <p className="quest-reward"><span>Reward on completion</span><strong>+{rewards[difficulty]} XP</strong></p>
           {error && <p role="alert" className="quest-error">{error}</p>}
           <div className="quest-actions quest-form-actions">
@@ -126,6 +148,8 @@ function QuestDetails({ quest, token, onUnauthorized }: { quest: Quest; token: s
       {quest.description && <p className="quest-description">{quest.description}</p>}
       <dl className="quest-facts">
         <div><dt>Deadline</dt><dd>{quest.due_at ? dateFormat.format(new Date(quest.due_at)) : 'No deadline'}</dd></div>
+        {quest.repeat && <div><dt>Repeat</dt><dd className="quest-difficulty">{quest.repeat}</dd></div>}
+        {quest.milestone && <div><dt>Questline step</dt><dd>Milestone</dd></div>}
         <div><dt>Difficulty</dt><dd className="quest-difficulty">{quest.difficulty}</dd></div>
         <div><dt>Reward</dt><dd>+{rewards[quest.difficulty]} XP</dd></div>
       </dl>
@@ -192,7 +216,7 @@ function QuestBoard({ token, onUnauthorized, editor, revision }: Access & { edit
           </div>
           {error && <div className="quest-actions"><p role="alert">{error}</p><button className="button" onClick={retry}>Try again</button></div>}
           {!data && !error && <p role="status">Loading quests…</p>}
-          {shown?.length === 0 && <p>{completed ? 'No completed quests yet.' : 'No active quests yet.'}</p>}
+          {shown?.length === 0 && <TrailEmptyState>{completed ? 'No completed quests yet.' : 'No active quests yet.'}</TrailEmptyState>}
           <ul className="quest-result-list">
             {shown?.map((quest) => (
               <li key={quest.id}>

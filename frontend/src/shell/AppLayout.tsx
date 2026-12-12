@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, NavLink, Outlet } from 'react-router-dom'
+import { Link, NavLink, Outlet, useMatch } from 'react-router-dom'
 import badge from '../assets/icons/pixel-icon-badge.svg'
 import dashboard from '../assets/icons/pixel-icon-dashboard.svg'
 import map from '../assets/icons/pixel-icon-map.svg'
@@ -13,6 +13,8 @@ const navigation = [
   { label: 'Quests', path: '/quests', icon: quest },
   { label: 'Questlines', path: '/questlines', icon: map },
   { label: 'Achievements', path: '/achievements', icon: badge },
+  { label: 'Weekly planner', path: '/planner', icon: quest },
+  { label: 'Settings', path: '/settings', icon: spark },
 ]
 
 function Brand() {
@@ -24,7 +26,10 @@ function Brand() {
   )
 }
 
+export type AccountLayoutActions = { endSession: () => Promise<void>; signingOut: boolean }
+
 export function AppLayout({ session, onSignOut }: { session: AccountSession; onSignOut: () => void }) {
+  const settingsOpen = useMatch("/settings") !== null
   const [signingOut, setSigningOut] = useState(false)
   const [signOutError, setSignOutError] = useState(false)
 
@@ -61,14 +66,14 @@ export function AppLayout({ session, onSignOut }: { session: AccountSession; onS
         </nav>
         <div className="account">
           <Link to="/character" className="avatar" aria-label="Choose your character"><img src={characters[session.account.avatar].portrait} alt="" /></Link>
-          <span className="account-details"><strong>{session.account.email}</strong>{signOutButton}</span>
+          <span className="account-details"><strong>{session.account.email}</strong>{!settingsOpen && signOutButton}</span>
         </div>
       </aside>
       <header className="mobile-header"><Brand /><Link className="button button-mint" to="/quests/new">+ New quest</Link></header>
       <main id="main-content" className="main" tabIndex={-1}>
-        <div className="mobile-account"><Link className="mobile-character" to="/character">Choose character</Link>{signOutButton}</div>
+        <div className="mobile-account"><Link className="mobile-character" to="/character">Choose character</Link>{!settingsOpen && signOutButton}</div>
         {signOutError && <p className="auth-feedback auth-error" role="alert">Couldn’t sign out. Try again.</p>}
-        <Outlet />
+        <Outlet context={{ endSession, signingOut } satisfies AccountLayoutActions} />
       </main>
     </div>
   )

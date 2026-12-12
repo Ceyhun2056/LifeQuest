@@ -1,3 +1,5 @@
+import { QuestlineTemplates } from './QuestlineTemplates'
+import { TrailEmptyState } from '../../shared/ui/TrailEmptyState'
 import { ApiError } from '../../shared/api/client'
 import { SuggestedQuests } from '../suggestions/SuggestedQuests'
 import { useCallback, useState, type FormEvent, type ReactNode } from 'react'
@@ -66,11 +68,12 @@ function QuestlineOverview({ token, onUnauthorized }: Session) {
   return (
     <>
       <Heading title="Questlines" description="Group related quests around a goal." actions={<>
+        <Link className="button" to="/questlines/templates">Browse templates</Link>
         <Link className="button" to="/questlines/generate">Generate with AI</Link>
         <Link className="button button-primary" to="/questlines/new">+ New questline</Link>
       </>} />
       {!data && <RequestStatus error={error} retry={retry} />}
-      {data?.questlines.length === 0 && <div className="panel line-card"><p>Create a questline to start tracking a goal.</p></div>}
+      {data?.questlines.length === 0 && <div className="panel line-card"><TrailEmptyState>Create a questline to start tracking a goal.</TrailEmptyState></div>}
       <div className="line-grid">
         {data?.questlines.map((line) => {
           const preview = data.previews.get(line.id)?.slice(0, 2)
@@ -95,7 +98,7 @@ function QuestlineOverview({ token, onUnauthorized }: Session) {
 function NewQuestline({ token, onUnauthorized }: Session) {
   const navigate = useNavigate()
   const load = useCallback(async (signal: AbortSignal) => (
-    (await listQuests(token, signal)).filter((quest) => quest.questline_id === null)
+    (await listQuests(token, signal)).filter((quest) => quest.questline_id === null && !quest.repeat)
   ), [token])
   const { data: quests, error, retry } = useApiRequest(load, onUnauthorized, 'Couldn’t load your available quests.')
   const [selected, setSelected] = useState<number[]>([])
@@ -171,6 +174,7 @@ function QuestlineSteps({ line, next }: { line: QuestlineDetail; next?: Quest })
               <span className={`line-marker ${state}`} aria-hidden="true">{index + 1}</span>
               <div>
                 <strong>{quest.title}</strong>
+                {quest.milestone && <small className="line-milestone">★ Milestone</small>}
                 {quest.due_at && <time dateTime={quest.due_at}>{dateFormat.format(new Date(quest.due_at))}</time>}
               </div>
               <small className="line-state">{stepLabels[state]}</small>
@@ -208,6 +212,8 @@ function QuestlineView({ token, onUnauthorized }: Session) {
           {map && <TrailMap quests={line.quests} next={next} />}
           <QuestlineSteps line={line} next={next} />
         </div>
+        {line.total_quests > 0 && line.completed_quests === line.total_quests &&
+          <section className="panel line-next line-finished-summary"><h2>Questline completed</h2></section>}
         {map && next && <section className="panel line-next">
           <div><p className="line-progress">Next step</p><h2>{next.title}</h2></div>
           <Link className="button button-primary" to={`/quests/${next.id}`}>Open quest</Link>
@@ -222,6 +228,8 @@ export function QuestlineScreens(props: Session) {
     <Routes>
       <Route index element={<QuestlineOverview {...props} />} />
       <Route path="new" element={<NewQuestline {...props} />} />
+      <Route path="templates" element={<QuestlineTemplates {...props} />} />
+      <Route path="templates/:templateId" element={<QuestlineTemplates {...props} />} />
       <Route path=":lineId" element={<QuestlineView {...props} />} />
       <Route path=":lineId/suggestions" element={<SuggestedQuests {...props} />} />
       <Route path="*" element={<Heading title="Questline not found" actions={<Link className="button" to="/questlines">Back to questlines</Link>} />} />

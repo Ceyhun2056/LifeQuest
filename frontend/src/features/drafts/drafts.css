@@ -11,7 +11,7 @@
 .draft-title-field { max-width: 680px; }
 .draft-step { display: grid; grid-template-columns: auto minmax(150px, 2.3fr) minmax(120px, 1fr) minmax(90px, .9fr) auto; gap: 16px; align-items: end; padding: 14px; }
 .draft-step label { min-width: 0; }
-.draft-step select { display: block; width: 100%; min-width: 0; margin-top: 6px; padding: 8px 10px; border: 2px solid var(--color-ink); background: #fffcf4; font-size: 14px; font-weight: 400; }
+.draft-step select { display: block; width: 100%; min-width: 0; margin-top: 6px; padding: 8px 10px; border: 2px solid var(--color-ink); background: var(--quest-input, #fffcf4); font-size: 14px; font-weight: 400; }
 .draft-number { align-self: center; display: grid; place-items: center; width: 33px; height: 33px; background: var(--color-gold); border: 2px solid #aa8041; font: 11px var(--font-pixel); }
 .draft-description { grid-column: 2 / -1; font-size: 13px; }
 .draft-description summary { cursor: pointer; }

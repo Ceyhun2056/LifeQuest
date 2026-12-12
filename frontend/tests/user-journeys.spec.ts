@@ -17,14 +17,14 @@ async function registerAndSignIn(page: Page) {
   return email
 }
 
-async function signIn(page: Page, email: string) {
+async function signIn(page: Page, email: string, destination = 'Dashboard') {
   await page.getByLabel('Email').fill(email)
   await page.getByLabel('Password', { exact: true }).fill(password)
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: destination, exact: true })).toBeVisible()
 }
 
-function nav(page: Page, name: 'Dashboard' | 'Quests' | 'Questlines') {
+function nav(page: Page, name: 'Dashboard' | 'Quests' | 'Questlines' | 'Weekly planner' | 'Achievements' | 'Settings') {
   return page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name, exact: true })
 }
 
@@ -143,4 +143,82 @@ test('opens a static level-up postcard when reduced motion is enabled', async ({
   await postcard.getByRole('button', { name: 'Keep exploring' }).click()
   await expect(postcard).toBeHidden()
   await expect(page.getByRole('heading', { name: 'Level 2' })).toBeVisible()
+})
+
+test('reschedules a recurring quest and sees its next occurrence and weekly XP', async ({ page }) => {
+  await registerAndSignIn(page)
+  const due = await page.evaluate(() => {
+    const now = new Date()
+    const local = new Date(now.getTime() - now.getTimezoneOffset() * 60_000)
+    return `${local.toISOString().slice(0, 10)}T16:30`
+  })
+  await page.getByRole('link', { name: '+ New quest', exact: true }).filter({ visible: true }).first().click()
+  await page.getByLabel('Title', { exact: true }).fill('Weekly reading')
+  await page.getByLabel('Deadline').fill(due)
+  await page.getByRole('button', { name: 'Weekly', exact: true }).click()
+  await page.getByRole('button', { name: 'Create quest', exact: true }).click()
+  await nav(page, 'Weekly planner').click()
+  await expect(page.getByRole('heading', { name: 'Weekly recap' })).toBeVisible()
+  await page.getByRole('button', { name: 'Move Weekly reading to tomorrow' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Moved to' })).toBeVisible()
+  await expect(page.getByText('No quests due on this day.')).toBeVisible()
+  await page.getByRole('region', { name: 'Upcoming deadlines' }).getByRole('button').nth(1).click()
+  await expect(page.getByRole('link', { name: 'Weekly reading' })).toBeVisible()
+
+  await nav(page, 'Dashboard').click()
+  await page.getByRole('checkbox', { name: 'Mark "Weekly reading" complete' }).click()
+  await expect(page.getByRole('checkbox', { name: 'Weekly reading completed' })).toBeChecked()
+  await expect(page.getByRole('checkbox', { name: 'Mark "Weekly reading" complete' })).toBeVisible()
+  await nav(page, 'Weekly planner').click()
+  const recap = page.getByRole('region', { name: 'Weekly recap' })
+  await expect(recap.getByText('25', { exact: true })).toBeVisible()
+})
+
+test('edits a template and persists an earned reward, theme, and motion setting', async ({ page }) => {
+  const email = await registerAndSignIn(page)
+  await nav(page, 'Questlines').click()
+  await page.getByRole('link', { name: 'Browse templates' }).click()
+  await page.getByRole('link', { name: 'Use template: Study for an exam' }).click()
+  await page.getByLabel('Questline title').fill('Exam trail')
+  const firstStep = page.getByRole('region', { name: 'Quest 1', exact: true })
+  await firstStep.getByLabel('Quest title').fill('Read the course outline')
+  await firstStep.getByLabel('Mark as a milestone').check()
+  await page.getByRole('button', { name: 'Save questline · 3 quests' }).click()
+  await expect(page.getByRole('heading', { name: 'Exam trail' })).toBeVisible()
+  const steps = page.getByRole('region', { name: 'Questline steps' })
+  await expect(steps.getByText('Read the course outline')).toBeVisible()
+  await expect(steps.getByText('★ Milestone', { exact: true })).toHaveCount(2)
+
+  await nav(page, 'Settings').click()
+  await page.getByRole('button', { name: 'Moonlit Trail' }).click()
+  await expect(page.locator('.account-appearance')).toHaveAttribute('data-theme', 'moonlit')
+  await page.getByRole('button', { name: 'Reduce animations' }).click()
+  await expect(page.locator('.account-appearance')).toHaveAttribute('data-motion', 'reduced')
+
+  await nav(page, 'Dashboard').click()
+  await expect(page.getByAltText('Trailkeeper on Moonlit Trail')).toBeVisible()
+  await expect(page.locator('.trail-idle')).toHaveCSS('animation-name', 'none')
+  for (const title of ['Read the course outline', 'Solve a timed practice set', 'Review mistakes and weak topics']) {
+    await page.getByRole('checkbox', { name: `Mark "${title}" complete` }).click()
+    await expect(page.getByRole('checkbox', { name: `${title} completed` })).toBeChecked()
+  }
+
+  await nav(page, 'Questlines').click()
+  await page.getByRole('link', { name: 'Open questline: Exam trail' }).click()
+  await expect(page.getByRole('heading', { name: 'Questline completed' })).toBeVisible()
+  const mapView = page.getByRole('link', { name: 'Map view', exact: true })
+  if (await mapView.isVisible()) await mapView.click()
+  await expect(page.locator('.line-map-segments')).toBeVisible()
+  await expect(page.locator('.line-map-segments path')).toHaveCount(2)
+  await expect(page.locator('.line-map .line-finish')).toBeVisible()
+  await nav(page, 'Achievements').click()
+  await page.getByRole('button', { name: 'Equip Profile frame' }).click()
+  await expect(page.locator('.account-appearance')).toHaveAttribute('data-cosmetic', 'frame')
+  await nav(page, 'Settings').click()
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click()
+  await signIn(page, email, 'Settings')
+  await nav(page, 'Dashboard').click()
+  await expect(page.getByAltText('Trailkeeper on Moonlit Trail')).toBeVisible()
+  await expect(page.locator('.account-appearance')).toHaveAttribute('data-cosmetic', 'frame')
+  await expect(page.locator('.account-appearance')).toHaveAttribute('data-motion', 'reduced')
 })

@@ -6,6 +6,7 @@ export type DraftQuest = {
   description: string
   difficulty: Difficulty
   due_date: string
+  milestone?: boolean
 }
 
 export type QuestlineDraft = { title: string; goal: string; quests: DraftQuest[] }

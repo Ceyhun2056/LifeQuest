@@ -106,17 +106,20 @@ From a third terminal in `backend/`, run the applicable commands:
 | Screen | What users can do |
 | --- | --- |
 | Sign in and register | Create an account and sign in. The app keeps the session token in memory and requires sign-in again after a refresh. |
-| Dashboard | See active quests, earned XP, character level, and questline progress. Complete a quest directly from the board. |
-| Quests | Create, edit, view, complete, and delete tasks. Set a difficulty and an optional deadline. |
-| Questlines | Group tasks under a goal and inspect the steps in map or list view. The trail map supports up to five steps. |
+| Dashboard | Complete quests, view character progress, and see a postcard upon leveling up. |
+| Quests | Create, edit, view, and delete tasks. Set a deadline and daily or weekly recurrence for standalone quests. |
+| Questlines | Group tasks, start from an editable template, mark milestones, and see progress in map or list view. The trail map supports up to five steps. |
 | AI draft editor | Preview, edit, and save a draft. Review optional next-quest suggestions in a saved questline. |
-| Achievements | See which milestones are locked or earned. |
+| Achievements | Track badge progress and equip earned cosmetic rewards. |
+| Weekly planner | Browse deadlines for seven days, move tasks to tomorrow, and recap recent completions and XP. |
+| Settings | Choose Classic, Golden Hour, or Moonlit Trail and set motion preferences. |
 | Adventure Journal | Browse completed quests and see the completion count, daily streak, and XP over the last seven UTC days. |
 | Character selection | Preview and save one of four avatars to the account. |
 
 The responsive UI uses the Willow Trail artwork, pixel-art sprites, and a
 lavender, sage, and gold palette. See the
-[dashboard design in Figma](https://www.figma.com/design/FgaIHwA3W78LLtwBGSg9lW?node-id=5-233).
+[dashboard design in Figma](https://www.figma.com/design/FgaIHwA3W78LLtwBGSg9lW?node-id=5-233)
+and [enhancement designs](https://www.figma.com/design/FgaIHwA3W78LLtwBGSg9lW?node-id=74-232).
 
 ![Willow Trail dashboard artwork with Trailkeeper and their companion](frontend/src/assets/scenes/willow-trail-daylight.webp)
 

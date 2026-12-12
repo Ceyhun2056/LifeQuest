@@ -1,3 +1,5 @@
+import { TrailScene } from './TrailScene'
+import { TrailEmptyState } from '../../shared/ui/TrailEmptyState'
 import { ApiError } from '../../shared/api/client'
 import { useCallback, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -40,10 +42,7 @@ function CharacterProgress({ progress, avatar }: { progress: Progress; avatar: A
         <progress className="meter" aria-label={`XP toward level ${nextLevel}`} value={progress.total_xp} max={progress.next_level_xp} />
         <p className="hero-caption">{progress.next_level_xp - progress.total_xp} XP to Level {nextLevel}</p>
       </div>
-      <figure className="trail-scene">
-        <img src={character.scene} alt={`${character.name} and a companion on Willow Trail`} />
-        <figcaption>Willow Trail</figcaption>
-      </figure>
+      <TrailScene avatar={avatar} />
     </section>
   )
 }
@@ -81,7 +80,11 @@ function LiveDashboard({ initial, token, avatar, onUnauthorized }: Session & { i
         const belongsToLine = line && result.quest.questline_id === line.id
         return {
           progress: result.progress,
-          quests: previous.quests.map((item) => item.id === quest.id ? result.quest : item),
+          quests: [
+            ...(result.next_quest && !previous.quests.some((item) => item.id === result.next_quest?.id)
+              ? [result.next_quest] : []),
+            ...previous.quests.map((item) => item.id === quest.id ? result.quest : item),
+          ],
           questline: belongsToLine ? {
             ...line,
             completed_quests: Math.min(line.total_quests, line.completed_quests + 1),
@@ -105,7 +108,9 @@ function LiveDashboard({ initial, token, avatar, onUnauthorized }: Session & { i
       <div className="dashboard-grid">
         <section className="panel quest-board" aria-labelledby="quest-board-title">
           <div className="board-heading"><h2 id="quest-board-title">Quest board</h2><Link className="button" to="/quests">View all</Link></div>
-          {!board.length && <p>No active quests. <Link className="dashboard-quest-title" to="/quests/new">Create a quest</Link></p>}
+          {!board.length && <TrailEmptyState action={<Link className="button" to="/quests/new">Create a quest</Link>}>
+            No active quests.
+          </TrailEmptyState>}
           {error && <p className="quest-error" role="alert">{error}</p>}
           <ul className="quest-list">
             {board.map((quest) => (

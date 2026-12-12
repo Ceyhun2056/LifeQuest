@@ -11,6 +11,9 @@ import { useAccountSession } from '../features/auth/useAccountSession'
 import { QuestScreens } from '../features/quests/QuestScreens'
 import { DraftEditor } from '../features/drafts/DraftEditor'
 import { QuestlineScreens } from '../features/questlines/QuestlineScreens'
+import { AccountPreferences } from '../features/settings/AccountPreferences'
+import { SettingsScreen } from '../features/settings/SettingsScreen'
+import { WeeklyPlanner } from '../features/planner/WeeklyPlanner'
 import { DashboardContent } from '../features/dashboard/DashboardContent'
 
 function Dashboard({ token, avatar, onUnauthorized }: { token: string; avatar: Avatar; onUnauthorized: () => void }) {
@@ -42,7 +45,7 @@ export function App() {
   const requestedPath = location.state?.from
   const signedInPath = typeof requestedPath === 'string' && /^\/(?![\\/])/.test(requestedPath) ? requestedPath : '/'
   const signInRedirect = <Navigate to="/sign-in" replace state={{ from: location.pathname + location.search }} />
-  return (
+  const routes = (
     <Routes>
       <Route path="sign-in" element={session ? <Navigate to={signedInPath} replace /> : <AuthScreen key="sign-in" onSignIn={setSession} />} />
       <Route path="register" element={session ? <Navigate to="/" replace /> : <AuthScreen key="register" registration onSignIn={setSession} />} />
@@ -51,6 +54,8 @@ export function App() {
         : signInRedirect} />
       <Route element={session ? <AppLayout session={session} onSignOut={clearSession} /> : signInRedirect}>
         <Route index element={session && <Dashboard token={session.token} avatar={session.account.avatar} onUnauthorized={clearSession} />} />
+        <Route path="settings" element={session && <SettingsScreen avatar={session.account.avatar} />} />
+        <Route path="planner" element={session && <WeeklyPlanner token={session.token} onUnauthorized={clearSession} />} />
         <Route path="quests/*" element={session && <QuestScreens token={session.token} onUnauthorized={clearSession} />} />
         <Route path="questlines/*" element={session && <QuestlineScreens token={session.token} onUnauthorized={clearSession} />} />
         <Route path="questlines/generate" element={session && <DraftEditor token={session.token} onUnauthorized={clearSession} />} />
@@ -66,4 +71,7 @@ export function App() {
       </Route>
     </Routes>
   )
+  return session
+    ? <AccountPreferences key={session.token} token={session.token} onUnauthorized={clearSession}>{routes}</AccountPreferences>
+    : routes
 }

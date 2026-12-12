@@ -17,19 +17,21 @@ def validate_schedule(quest: Quest) -> None:
         raise HTTPException(422, "Only questline steps can be milestones.")
 
 
-def schedule_next_occurrence(db: Session, quest: Quest, completed_at: datetime) -> None:
+def schedule_next_occurrence(db: Session, quest: Quest, completed_at: datetime) -> Quest | None:
     if quest.repeat is None or quest.due_at is None:
-        return
+        return None
 
     interval = REPEAT_INTERVALS[quest.repeat]
     due_at = quest.due_at.astimezone(timezone.utc)
     intervals_elapsed = max(1, (completed_at - due_at) // interval + 1)
     # Keep the cadence and skip missed deadlines. Each new occurrence starts with zero XP.
-    db.add(Quest(
+    next_quest = Quest(
         user_id=quest.user_id,
         title=quest.title,
         description=quest.description,
         difficulty=quest.difficulty,
         due_at=due_at + interval * intervals_elapsed,
         repeat=quest.repeat,
-    ))
+    )
+    db.add(next_quest)
+    return next_quest

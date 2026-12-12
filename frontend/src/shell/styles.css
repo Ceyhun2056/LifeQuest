@@ -104,7 +104,7 @@
   .app-shell { display: block; padding-bottom: 64px; }
   .sidebar { display: contents; }
   .sidebar > .brand, .sidebar .account, .desktop-action { display: none; }
-  .nav { @apply bg-deep; position: fixed; z-index: 2; inset: auto 0 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; min-height: 64px; padding: 6px 2px max(6px, env(safe-area-inset-bottom)); border: none; }
+  .nav { @apply bg-deep; position: fixed; z-index: 2; inset: auto 0 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; min-height: 64px; padding: 6px 2px max(6px, env(safe-area-inset-bottom)); border: none; }
   .nav a { flex-direction: column; justify-content: center; gap: 3px; padding: 2px 0; font-size: clamp(8px, 2.6vw, 12px); }
   .nav a.active { color: #ffdd88; background: #5e4968; border-color: transparent; }
   .mobile-header { @apply flex bg-deep items-center justify-between; gap: 7px; min-height: 69px; padding: 9px 16px; }
@@ -143,3 +143,6 @@
 @media (prefers-reduced-motion: no-preference) {
   .meter::-webkit-progress-value { transition: width 180ms ease-out; }
 }
+
+.trail-empty { display: grid; justify-items: center; gap: 10px; padding: 22px 10px; text-align: center; }
+.trail-empty img { image-rendering: pixelated; }

@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { createQuestline } from '../questlines/questlineApi'
 import { type Difficulty } from '../quests/questApi'
 import { generateDraft, sampleDraft, type DraftQuest, type QuestlineDraft } from './draftApi'
+import type { QuestlineTemplate } from '../questlines/templatesApi'
 import './drafts.css'
 
 declare const __LIVE_DRAFTS__: boolean
@@ -13,16 +14,31 @@ type EditableDraft = Omit<QuestlineDraft, 'quests'> & { quests: EditableQuest[];
 const goals = ['Prepare for my statistics exam', 'Finish my programming project', 'Build a weekly study routine']
 const emptyQuest: DraftQuest = { title: '', due_date: '', description: '', difficulty: 'medium' }
 
-export function DraftEditor({ token, onUnauthorized }: { token: string; onUnauthorized: () => void }) {
+function templateDraft(template: QuestlineTemplate): EditableDraft {
+  return {
+    title: template.title,
+    goal: template.goal,
+    sample: false,
+    quests: template.quests.map((quest, key) => ({
+      ...quest, key, description: quest.description ?? '', due_date: quest.due_at?.slice(0, 10) ?? '',
+    })),
+  }
+}
+
+export function DraftEditor({ token, onUnauthorized, template }: {
+  token: string
+  onUnauthorized: () => void
+  template?: QuestlineTemplate
+}) {
   const navigate = useNavigate()
   const [goal, setGoal] = useState('')
   const [targetDate, setTargetDate] = useState('')
-  const [draft, setDraft] = useState<EditableDraft>()
+  const [draft, setDraft] = useState(() => template ? templateDraft(template) : undefined)
   const [generating, setGenerating] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const request = useRef<AbortController | null>(null)
-  const nextKey = useRef(0)
+  const nextKey = useRef(template?.quests.length ?? 0)
   const heading = useRef<HTMLHeadingElement>(null)
   const reviewing = Boolean(draft)
 
@@ -86,10 +102,11 @@ export function DraftEditor({ token, onUnauthorized }: { token: string; onUnauth
       setError('Enter a questline title and a title for each quest.')
       return
     }
-    const quests = draft.quests.map(({ title, description, difficulty, due_date }) => ({
+    const quests = draft.quests.map(({ title, description, difficulty, due_date, milestone }) => ({
       title: title.trim(),
       description: description.trim() || null,
       difficulty,
+      milestone: milestone ?? false,
       due_at: due_date ? new Date(`${due_date}T23:59:00`).toISOString() : null,
     }))
     setSaving(true)
@@ -108,7 +125,7 @@ export function DraftEditor({ token, onUnauthorized }: { token: string; onUnauth
     <>
       <header className="screen-title draft-heading">
         <div>
-          <h1 ref={heading} tabIndex={-1}>{draft.sample ? 'Review sample draft' : 'Review AI draft'}</h1>
+          <h1 ref={heading} tabIndex={-1}>{template ? 'Review questline template' : draft.sample ? 'Review sample draft' : 'Review AI draft'}</h1>
           <p>Edit the suggestions before saving them as active quests.</p>
         </div>
         <button className="button button-primary" type="submit" form="draft-review" disabled={saving || !draft.quests.length}>
@@ -122,6 +139,9 @@ export function DraftEditor({ token, onUnauthorized }: { token: string; onUnauth
             <input required maxLength={200} value={draft.title}
               onChange={(event) => setDraft({ ...draft, title: event.target.value })} />
           </label>
+          {template && <label className="draft-title-field">Goal description
+            <textarea maxLength={1500} value={draft.goal} onChange={(event) => setDraft({ ...draft, goal: event.target.value })} />
+          </label>}
           {draft.quests.map((quest, index) => (
             <section className="panel draft-step" aria-label={`Quest ${index + 1}`} key={quest.key}>
               <span className="draft-number" aria-hidden="true">{index + 1}</span>
@@ -135,6 +155,10 @@ export function DraftEditor({ token, onUnauthorized }: { token: string; onUnauth
               </select></label>
               <button type="button" className="button" aria-label={`Remove quest ${index + 1}`}
                 onClick={() => setDraft({ ...draft, quests: draft.quests.filter(({ key }) => key !== quest.key) })}>Remove</button>
+              {template && <label className="draft-description milestone-control">
+                <input type="checkbox" checked={Boolean(quest.milestone)}
+                  onChange={(event) => updateQuest(quest.key, { milestone: event.target.checked })} /> Mark as a milestone
+              </label>}
               <details className="draft-description">
                 <summary>Description</summary>
                 <label>Quest description<textarea rows={2} value={quest.description} maxLength={1000}
@@ -147,7 +171,8 @@ export function DraftEditor({ token, onUnauthorized }: { token: string; onUnauth
             <button type="button" className="button" onClick={() => setDraft({
               ...draft, quests: [...draft.quests, { ...emptyQuest, key: nextKey.current++ }],
             })}>+ Add quest</button>
-            <button type="button" className="button" onClick={() => { setDraft(undefined); setError('') }}>Back to goal</button>
+            {template ? <Link className="button" to="/questlines/templates">Back to templates</Link>
+              : <button type="button" className="button" onClick={() => { setDraft(undefined); setError('') }}>Back to goal</button>}
           </div>
         </fieldset>
       </form>

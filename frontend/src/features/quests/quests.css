@@ -15,7 +15,7 @@
 .quest-editor h2, .quest-dialog h2 { font: 14px / 1.6 var(--font-pixel); margin-bottom: 17px; }
 .quest-fields { display: grid; gap: 15px; min-width: 0; }
 .quest-fields label, .quest-fields legend { font-size: 13px; font-weight: 700; }
-.quest-fields input, .quest-fields textarea { display: block; width: 100%; min-width: 0; margin-top: 6px; padding: 8px 10px; border: 2px solid var(--color-ink); background: #fffcf4; font-size: 14px; font-weight: 400; }
+.quest-fields input, .quest-fields textarea { display: block; width: 100%; min-width: 0; margin-top: 6px; padding: 8px 10px; border: 2px solid var(--color-ink); background: var(--quest-input, #fffcf4); font-size: 14px; font-weight: 400; }
 .quest-fields textarea { resize: vertical; }
 .quest-fields legend { margin-bottom: 6px; }
 .quest-difficulty { text-transform: capitalize; }
@@ -40,3 +40,6 @@
   .quest-screen-grid { grid-template-columns: minmax(0, 1fr); }
   .quest-editor { grid-row: 1; }
 }
+
+.quest-fields .milestone-control { display: flex; flex-direction: row; align-items: center; gap: 8px; }
+.quest-fields .milestone-control input { width: 18px; height: 18px; margin: 0; accent-color: var(--color-purple); }

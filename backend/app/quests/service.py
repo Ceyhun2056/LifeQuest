@@ -28,13 +28,14 @@ def complete_owned_quest(quest_id: int, db: Session, user: User) -> QuestComplet
     try:
         quest = get_owned_quest(db, user, quest_id, lock=True)
         leveled_up = False
+        next_quest = None
         if quest.completed_at is None:
             quest.completed_at = datetime.now(timezone.utc)
             progress = record_quest_completion(db, user.id, quest.difficulty)
             awarded_xp = QUEST_XP[quest.difficulty]
             leveled_up = progress.level > level_for_xp(progress.total_xp - awarded_xp)
             finished_questline = record_questline_finish(db, quest)
-            schedule_next_occurrence(db, quest, quest.completed_at)
+            next_quest = schedule_next_occurrence(db, quest, quest.completed_at)
             db.add(QuestCompletionRecord(
                 user_id=user.id,
                 title=quest.title,
@@ -46,10 +47,13 @@ def complete_owned_quest(quest_id: int, db: Session, user: User) -> QuestComplet
         else:
             progress = db.get(UserProgress, user.id)
 
+        if next_quest is not None:
+            db.flush()
         response = QuestCompletion(
             quest=QuestResponse.model_validate(quest),
             progress=ProgressResponse.from_progress(progress),
             leveled_up=leveled_up,
+            next_quest=QuestResponse.model_validate(next_quest) if next_quest is not None else None,
         )
         db.commit()
     except SQLAlchemyError:

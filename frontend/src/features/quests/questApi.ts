@@ -1,6 +1,7 @@
 import { apiRequest } from '../../shared/api/client'
 import type { Progress } from '../progress/progressApi'
 
+export type Repeat = 'daily' | 'weekly'
 export type Difficulty = 'easy' | 'medium' | 'hard'
 
 export type QuestFields = {
@@ -8,6 +9,8 @@ export type QuestFields = {
   description: string | null
   due_at: string | null
   difficulty: Difficulty
+  repeat?: Repeat | null
+  milestone?: boolean
 }
 
 export type Quest = QuestFields & { id: number; completed_at: string | null; questline_id: number | null; position: number | null }
@@ -43,6 +46,6 @@ export async function deleteQuest(token: string, id: number): Promise<void> {
   await request(token, `/${id}`, { method: 'DELETE' })
 }
 
-export async function completeQuest(token: string, id: number): Promise<{ quest: Quest; progress: Progress; leveled_up: boolean }> {
+export async function completeQuest(token: string, id: number): Promise<{ quest: Quest; progress: Progress; leveled_up: boolean; next_quest: Quest | null }> {
   return (await request(token, `/${id}/complete`, { method: 'POST' })).json()
 }
