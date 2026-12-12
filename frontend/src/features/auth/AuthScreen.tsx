@@ -2,7 +2,7 @@ import { ApiError } from '../../shared/api/client'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import spark from '../../assets/icons/pixel-icon-spark.svg'
-import willowTrail from '../../assets/scenes/original-pixel-artwork-willow-trail.svg'
+import willowTrail from '../../assets/scenes/willow-trail-golden-hour.webp'
 import { registerAccount, signIn, type AccountSession } from './accountApi'
 import './auth.css'
 
