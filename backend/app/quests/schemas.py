@@ -4,8 +4,9 @@ from datetime import datetime, timezone
 from typing import Annotated, Literal
 
 from fastapi import Path
-from pydantic import AwareDatetime, BaseModel, ConfigDict, StringConstraints, field_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
+from app.progress.badges import Achievement
 from app.progress.service import ProgressResponse
 from app.validation import reject_null_characters
 
@@ -70,5 +71,7 @@ class QuestResponse(BaseModel):
 class QuestCompletion(BaseModel):
     quest: QuestResponse
     progress: ProgressResponse
+    xp_awarded: int = 0
+    unlocked_achievements: list[Achievement] = Field(default_factory=list)
     leveled_up: bool = False
     next_quest: QuestResponse | None = None

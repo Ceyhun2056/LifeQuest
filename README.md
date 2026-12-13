@@ -117,6 +117,12 @@ From a third terminal in `backend/`, run the applicable commands:
 | Adventure Journal | Browse completed quests and see the completion count, daily streak, and XP over the last seven UTC days. |
 | Character selection | Preview and save one of four avatars to the account. |
 
+The dashboard celebrates confirmed completions with an XP fill and shows
+newly earned achievement notices. The trail map reveals completed segments
+and moves the flag to the next step. Live AI generation shows a quill until
+the editable draft is ready. These effects respect both system motion
+preferences and the account's Reduce animations setting.
+
 The responsive UI uses the Willow Trail artwork, pixel-art sprites, and a
 lavender, sage, and gold palette. See the
 [dashboard design in Figma](https://www.figma.com/design/FgaIHwA3W78LLtwBGSg9lW?node-id=5-233)

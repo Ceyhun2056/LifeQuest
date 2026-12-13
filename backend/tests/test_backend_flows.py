@@ -187,8 +187,14 @@ class BackendFlowTests(TestCase):
             second = pool.submit(complete)
             results = [self.result(response.result(timeout=10), 200) for response in (first, second)]
 
-        self.assertEqual(results[0], results[1])
-        self.assertIsNotNone(results[0]["quest"]["completed_at"])
+        awarded, repeated = sorted(results, key=lambda result: result["xp_awarded"], reverse=True)
+        self.assertEqual(awarded["quest"], repeated["quest"])
+        self.assertEqual(awarded["progress"], repeated["progress"])
+        self.assertEqual(awarded["xp_awarded"], 50)
+        self.assertEqual(repeated["xp_awarded"], 0)
+        self.assertEqual({badge["id"] for badge in awarded["unlocked_achievements"]}, {"first-quest", "trails-end"})
+        self.assertEqual(repeated["unlocked_achievements"], [])
+        self.assertIsNotNone(awarded["quest"]["completed_at"])
         self.assertEqual(results[0]["progress"]["total_xp"], 50)
         next_quest = self.quest(owner, "Complete mock exam", "hard")["id"]
         leveled = self.result(self.client.post(f"/quests/{next_quest}/complete", headers=owner), 200)

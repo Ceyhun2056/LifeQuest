@@ -1,0 +1,22 @@
+.unlock-notices { position: fixed; z-index: 4; inset: auto 18px 18px auto; width: min(20rem, calc(100% - 36px)); max-height: 43vh; overflow: auto; padding: 5px; display: grid; gap: 10px; }
+@media (max-width: 760px) {
+  .unlock-notices { position: static; width: 100%; max-height: none; margin-top: 15px; }
+}
+.unlock-notice { display: grid; grid-template-columns: 44px minmax(0, 1fr) 28px; gap: 12px; padding: 12px; }
+.unlock-art { position: relative; align-self: center; }
+.unlock-art img { image-rendering: pixelated; }
+.unlock-art span { position: absolute; color: #a16a12; top: -9px; right: -4px; }
+[data-theme="moonlit"] .unlock-art span { color: var(--color-gold); }
+.unlock-notice p { font-size: 12px; color: var(--color-muted); }
+.unlock-notice strong, .unlock-notice a { display: block; }
+.unlock-notice a { width: fit-content; font-size: 13px; font-weight: 700; text-decoration: underline; }
+.unlock-dismiss { align-self: start; font-size: 21px; line-height: 1; min-height: 28px; }
+.unlock-dismiss:hover { background: var(--color-lavender); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .unlock-notice { animation: unlock-in 275ms ease-out both; }
+  .unlock-art span { animation: unlock-spark 575ms ease-out both; }
+}
+
+@keyframes unlock-in { from { opacity: 0; transform: translateY(-8px); } }
+@keyframes unlock-spark { from { opacity: 0; transform: scale(.5); } 55% { transform: scale(1.25); } }

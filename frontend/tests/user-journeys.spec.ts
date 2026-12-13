@@ -52,7 +52,15 @@ test('registers, completes a quest, and keeps the earned XP after signing in aga
   await nav(page, 'Dashboard').click()
   await page.getByRole('checkbox', { name: 'Mark "Review chapters three and four" complete' }).click()
   await expect(page.getByText('50 / 100 XP', { exact: true })).toBeVisible()
+  await expect(page.locator('.quest-awarded-xp')).toHaveText('+50 XP')
+  await expect(page.locator('.quest-just-completed input')).toHaveCSS('animation-name', 'quest-check-stamp')
+  await expect(page.getByRole('progressbar', { name: 'XP toward level 2' })).toHaveAttribute('aria-valuenow', '50')
+  const badgeLink = page.getByRole('link', { name: 'View badge First Quest' })
+  await expect(badgeLink).toBeVisible()
   await expect(page.getByText('1 of 1 quests complete', { exact: true })).toBeVisible()
+  await badgeLink.click()
+  await expect(page.locator('#achievement-first-quest')).toBeFocused()
+  await nav(page, 'Dashboard').click()
 
   await page.getByRole('button', { name: 'Sign out', exact: true }).click()
   await expect(page).toHaveURL(/\/sign-in$/)
@@ -157,6 +165,7 @@ test('reschedules a recurring quest and sees its next occurrence and weekly XP',
   await page.getByLabel('Deadline').fill(due)
   await page.getByRole('button', { name: 'Weekly', exact: true }).click()
   await page.getByRole('button', { name: 'Create quest', exact: true }).click()
+  await expect(page).toHaveURL(/\/quests$/)
   await nav(page, 'Weekly planner').click()
   await expect(page.getByRole('heading', { name: 'Weekly recap' })).toBeVisible()
   await page.getByRole('button', { name: 'Move Weekly reading to tomorrow' }).click()
@@ -210,6 +219,7 @@ test('edits a template and persists an earned reward, theme, and motion setting'
   if (await mapView.isVisible()) await mapView.click()
   await expect(page.locator('.line-map-segments')).toBeVisible()
   await expect(page.locator('.line-map-segments path')).toHaveCount(2)
+  await expect(page.locator('.line-map-segments path').first()).toHaveCSS('animation-name', 'none')
   await expect(page.locator('.line-map .line-finish')).toBeVisible()
   await nav(page, 'Achievements').click()
   await page.getByRole('button', { name: 'Equip Profile frame' }).click()
@@ -221,4 +231,39 @@ test('edits a template and persists an earned reward, theme, and motion setting'
   await expect(page.getByAltText('Trailkeeper on Moonlit Trail')).toBeVisible()
   await expect(page.locator('.account-appearance')).toHaveAttribute('data-cosmetic', 'frame')
   await expect(page.locator('.account-appearance')).toHaveAttribute('data-motion', 'reduced')
+})
+
+test('shows a quill during a live draft request and reveals the returned editable steps', async ({ page }) => {
+  await registerAndSignIn(page)
+  let finishDraft!: () => void
+  const waitForRelease = new Promise<void>((resolve) => { finishDraft = resolve })
+  await page.route('**/api/ai/questline-drafts', async (route) => {
+    await waitForRelease
+    await route.fulfill({ json: {
+      title: 'Exam trail',
+      goal: 'Prepare for the exam',
+      quests: [{ title: 'Read the notes', due_date: '', difficulty: 'easy', description: 'Summarize the chapter.' }],
+    } })
+  })
+  await page.getByRole('link', { name: 'Generate questline', exact: true }).click()
+  await page.getByRole('textbox', { name: 'Goal', exact: true }).fill('Prepare for the exam')
+  await page.getByRole('button', { name: 'Generate draft', exact: true }).click()
+  try {
+    await expect(page.getByRole('status').filter({ hasText: 'Creating your draft' })).toBeVisible()
+    await expect(page.locator('.draft-quill')).toHaveCSS('animation-name', 'draft-quill-write')
+  } finally {
+    finishDraft()
+  }
+  await expect(page.getByRole('heading', { name: 'Review AI draft' })).toBeVisible()
+  const step = page.getByRole('region', { name: 'Quest 1' })
+  await expect(step).toHaveCSS('animation-name', 'draft-rows-reveal')
+  await expect(step.getByLabel('Quest title')).toHaveValue('Read the notes')
+  await step.getByLabel('Quest title').fill('Summarize the notes')
+  await expect(step.getByLabel('Quest title')).toHaveValue('Summarize the notes')
+  await page.getByRole('button', { name: 'Save questline · 1 quest' }).click()
+  await expect(page.getByRole('heading', { name: 'Exam trail' })).toBeVisible()
+  const mapView = page.getByRole('link', { name: 'Map view', exact: true })
+  if (await mapView.isVisible()) await mapView.click()
+  await expect(page.locator('.line-current-flag')).toBeVisible()
+  await expect(page.locator('.line-current-flag')).toHaveCSS('animation-name', 'trail-pass-flag')
 })

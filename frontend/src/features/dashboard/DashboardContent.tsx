@@ -13,6 +13,9 @@ import { useApiRequest } from '../../shared/hooks/useApiRequest'
 import { getProgress, type Progress } from '../progress/progressApi'
 
 import { LevelUpPostcard } from '../progress/LevelUpPostcard'
+import { UnlockNotice } from '../achievements/UnlockNotice'
+import type { Achievement } from '../achievements/achievementApi'
+import './questCompletion.css'
 
 type Session = { avatar: Avatar; token: string; onUnauthorized: () => void }
 type DashboardData = { progress: Progress; quests: Quest[]; questline?: Questline }
@@ -39,7 +42,10 @@ function CharacterProgress({ progress, avatar }: { progress: Progress; avatar: A
         <h2>Level {progress.level}</h2>
         <p className="character-name">{character.name}</p>
         <p className="hero-xp" aria-live="polite">{progress.total_xp} / {progress.next_level_xp} XP</p>
-        <progress className="meter" aria-label={`XP toward level ${nextLevel}`} value={progress.total_xp} max={progress.next_level_xp} />
+        <div className="meter hero-xp-meter" role="progressbar" aria-label={`XP toward level ${nextLevel}`}
+          aria-valuemin={0} aria-valuenow={progress.total_xp} aria-valuemax={progress.next_level_xp}>
+          <span style={{ width: `${progress.total_xp / progress.next_level_xp * 100}%` }} />
+        </div>
         <p className="hero-caption">{progress.next_level_xp - progress.total_xp} XP to Level {nextLevel}</p>
       </div>
       <TrailScene avatar={avatar} />
@@ -66,8 +72,13 @@ function LiveDashboard({ initial, token, avatar, onUnauthorized }: Session & { i
   const [error, setError] = useState('')
   const [celebration, setCelebration] = useState<Progress>()
   const [completedHere, setCompletedHere] = useState<number[]>([])
+  const [completion, setCompletion] = useState<{ id: number; xp: number }>()
+  const [badges, setBadges] = useState<Achievement[]>([])
   const activeCount = data.quests.filter((quest) => !quest.completed_at).length
-  const board = data.quests.filter((quest) => !quest.completed_at || completedHere.includes(quest.id)).slice(0, 3)
+  const shown = data.quests.filter((quest) => !quest.completed_at || completedHere.includes(quest.id)).slice(0, 3)
+  const completedQuest = completion && data.quests.find(({ id }) => id === completion.id)
+  const board = completedQuest && !shown.some(({ id }) => id === completedQuest.id)
+    ? [...shown.slice(0, 2), completedQuest] : shown
 
   async function markComplete(quest: Quest) {
     if (pending !== undefined || quest.completed_at) return
@@ -93,6 +104,10 @@ function LiveDashboard({ initial, token, avatar, onUnauthorized }: Session & { i
       })
       if (result.leveled_up) setCelebration(result.progress)
       setCompletedHere((ids) => [...ids, quest.id])
+      if (result.xp_awarded > 0) {
+        setCompletion({ id: quest.id, xp: result.xp_awarded })
+        setBadges((current) => [...current, ...result.unlocked_achievements])
+      }
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) onUnauthorized()
       else setError('Couldn’t complete the quest. Try again or refresh the dashboard.')
@@ -104,6 +119,8 @@ function LiveDashboard({ initial, token, avatar, onUnauthorized }: Session & { i
   return (
     <>
       <CharacterProgress progress={data.progress} avatar={avatar} />
+      <UnlockNotice badges={badges} onDismiss={(id) => setBadges((current) => current.filter((badge) => badge.id !== id))} />
+      <span className="sr-only" role="status">{completion && `Quest completed. Earned ${completion.xp} XP.`}</span>
       {celebration && <LevelUpPostcard progress={celebration} avatar={avatar} onClose={() => setCelebration(undefined)} />}
       <div className="dashboard-grid">
         <section className="panel quest-board" aria-labelledby="quest-board-title">
@@ -113,22 +130,26 @@ function LiveDashboard({ initial, token, avatar, onUnauthorized }: Session & { i
           </TrailEmptyState>}
           {error && <p className="quest-error" role="alert">{error}</p>}
           <ul className="quest-list">
-            {board.map((quest) => (
-              <li key={quest.id} className={quest.completed_at ? 'quest-row done' : 'quest-row'}>
-                <input type="checkbox" checked={Boolean(quest.completed_at)} disabled={pending !== undefined || Boolean(quest.completed_at)}
-                  aria-label={quest.completed_at ? `${quest.title} completed` : `Mark "${quest.title}" complete`}
-                  onChange={() => markComplete(quest)} />
-                <div>
-                  <Link className="dashboard-quest-title" to={`/quests/${quest.id}`}><strong>{quest.title}</strong></Link>
-                  <span className="quest-meta">
-                    {pending === quest.id ? 'Saving…' : quest.completed_at ? 'Completed' : <QuestDeadline dueAt={quest.due_at} />}
-                    <span className="mobile-difficulty"> · {quest.difficulty}</span>
-                  </span>
-                </div>
-                <span className="difficulty">{quest.difficulty}</span>
-                {!quest.completed_at && <span className="quest-xp">+{rewards[quest.difficulty]} XP</span>}
-              </li>
-            ))}
+            {board.map((quest) => {
+              const reward = completion?.id === quest.id ? completion.xp : undefined
+              return (
+                <li key={quest.id} className={`quest-row${quest.completed_at ? ' done' : ''}${reward ? ' quest-just-completed' : ''}`}>
+                  <input type="checkbox" checked={Boolean(quest.completed_at)} disabled={pending !== undefined || Boolean(quest.completed_at)}
+                    aria-label={quest.completed_at ? `${quest.title} completed` : `Mark "${quest.title}" complete`}
+                    onChange={() => markComplete(quest)} />
+                  <div>
+                    <Link className="dashboard-quest-title" to={`/quests/${quest.id}`}><strong>{quest.title}</strong></Link>
+                    <span className="quest-meta">
+                      {pending === quest.id ? 'Saving…' : quest.completed_at ? 'Completed' : <QuestDeadline dueAt={quest.due_at} />}
+                      <span className="mobile-difficulty"> · {quest.difficulty}</span>
+                    </span>
+                  </div>
+                  <span className="difficulty">{quest.difficulty}</span>
+                  {reward ? <span className="quest-xp quest-awarded-xp">+{reward} XP</span>
+                    : !quest.completed_at && <span className="quest-xp">+{rewards[quest.difficulty]} XP</span>}
+                </li>
+              )
+            })}
           </ul>
           <p className="active-count">{activeCount} active {activeCount === 1 ? 'quest' : 'quests'}</p>
         </section>

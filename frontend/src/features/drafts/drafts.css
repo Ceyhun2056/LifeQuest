@@ -29,3 +29,16 @@
   .draft-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .draft-heading p { display: block; }
 }
+
+.draft-pending { display: flex; align-items: center; gap: 9px; }
+.draft-quill { width: 24px; height: 24px; color: var(--color-purple); transform-origin: 3px 21px; }
+@media (prefers-reduced-motion: no-preference) {
+  .draft-quill { animation: draft-quill-write 650ms steps(3, end) 4; }
+  .draft-live-result .draft-step { animation: draft-rows-reveal 290ms ease-out both; }
+}
+@keyframes draft-quill-write {
+  50% { transform: translateX(3px) rotate(-14deg); }
+}
+@keyframes draft-rows-reveal {
+  from { opacity: .25; transform: translateY(7px); }
+}

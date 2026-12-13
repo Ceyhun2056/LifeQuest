@@ -9,7 +9,7 @@ import './drafts.css'
 
 declare const __LIVE_DRAFTS__: boolean
 type EditableQuest = DraftQuest & { key: number }
-type EditableDraft = Omit<QuestlineDraft, 'quests'> & { quests: EditableQuest[]; sample: boolean }
+type EditableDraft = Omit<QuestlineDraft, 'quests'> & { quests: EditableQuest[]; source: 'ai' | 'sample' | 'template' }
 
 const goals = ['Prepare for my statistics exam', 'Finish my programming project', 'Build a weekly study routine']
 const emptyQuest: DraftQuest = { title: '', due_date: '', description: '', difficulty: 'medium' }
@@ -18,7 +18,7 @@ function templateDraft(template: QuestlineTemplate): EditableDraft {
   return {
     title: template.title,
     goal: template.goal,
-    sample: false,
+    source: 'template',
     quests: template.quests.map((quest, key) => ({
       ...quest, key, description: quest.description ?? '', due_date: quest.due_at?.slice(0, 10) ?? '',
     })),
@@ -47,7 +47,7 @@ export function DraftEditor({ token, onUnauthorized, template }: {
 
   function review(result: QuestlineDraft, sample = false) {
     setError('')
-    setDraft({ ...result, sample, quests: result.quests.map((quest) => ({ ...quest, key: nextKey.current++ })) })
+    setDraft({ ...result, source: sample ? 'sample' : 'ai', quests: result.quests.map((quest) => ({ ...quest, key: nextKey.current++ })) })
   }
 
   function cancelGeneration() {
@@ -125,7 +125,7 @@ export function DraftEditor({ token, onUnauthorized, template }: {
     <>
       <header className="screen-title draft-heading">
         <div>
-          <h1 ref={heading} tabIndex={-1}>{template ? 'Review questline template' : draft.sample ? 'Review sample draft' : 'Review AI draft'}</h1>
+          <h1 ref={heading} tabIndex={-1}>{template ? 'Review questline template' : draft.source === 'sample' ? 'Review sample draft' : 'Review AI draft'}</h1>
           <p>Edit the suggestions before saving them as active quests.</p>
         </div>
         <button className="button button-primary" type="submit" form="draft-review" disabled={saving || !draft.quests.length}>
@@ -134,7 +134,7 @@ export function DraftEditor({ token, onUnauthorized, template }: {
       </header>
       <form id="draft-review" className="quest-fields" onSubmit={save}>
         {error && <p className="draft-error" role="alert">{error}</p>}
-        <fieldset className="draft-review-fields" disabled={saving}>
+        <fieldset className={`draft-review-fields${draft.source === 'ai' ? ' draft-live-result' : ''}`} disabled={saving}>
           <label className="draft-title-field">Questline title
             <input required maxLength={200} value={draft.title}
               onChange={(event) => setDraft({ ...draft, title: event.target.value })} />
@@ -199,7 +199,13 @@ export function DraftEditor({ token, onUnauthorized, template }: {
             </label>}
           </fieldset>
           {error && <p className="draft-error" role="alert">{error}</p>}
-          {generating && <p className="draft-status" role="status">Creating your draft…</p>}
+          {generating && <p className="draft-status draft-pending" role="status">
+            <svg className="draft-quill" viewBox="0 0 24 24" aria-hidden="true" shapeRendering="crispEdges">
+              <path fill="currentColor" d="M22 2h-5v2h-4v2h-3v3H8v4H6v5H4v2H2v2h2v-2h3v-2h4v-3h4v-4h4V7h3z" />
+              <path fill="var(--color-card)" d="M16 7h2V5h-2zm-3 4h2V9h-2zm-3 4h2v-2h-2z" />
+            </svg>
+            <span>Creating your draft…</span>
+          </p>}
           <div className="quest-actions">
             {generating ? <button type="button" className="button" onClick={cancelGeneration}>Cancel</button> : <>
               {__LIVE_DRAFTS__ && <button type="submit" className="button button-primary">{error ? 'Try again' : 'Generate draft'}</button>}

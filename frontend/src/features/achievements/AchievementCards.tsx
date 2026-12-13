@@ -1,33 +1,26 @@
-import { useCallback, useState } from 'react'
-import scroll from '../../assets/achievements/achievement-scroll.svg'
-import sign from '../../assets/achievements/achievement-sign.svg'
-import crest from '../../assets/achievements/achievement-crest.svg'
-import badge from '../../assets/icons/pixel-icon-badge.svg'
+import { useCallback, useEffect, useState } from 'react'
 import { useApiRequest } from '../../shared/hooks/useApiRequest'
 import { listAchievements } from './achievementApi'
-import campfire from '../../assets/journal/campfire.svg'
-import pennant from '../../assets/achievements/achievement-pennant.svg'
-import compass from '../../assets/achievements/achievement-compass.svg'
 import { useAccountPreferences } from '../settings/AccountPreferences'
 import { cosmeticNames, type Cosmetic } from '../settings/preferencesApi'
+import { useSearchParams } from 'react-router-dom'
+import { achievementArt } from './badgeArt'
 import './achievements.css'
 
-const badgeArt = new Map([
-  ['first-quest', scroll],
-  ['trailblazer', sign],
-  ['questmaster', crest],
-  ['campfire-keeper', campfire],
-  ['trails-end', pennant],
-  ['hard-road', crest],
-  ['back-on-the-trail', compass],
-])
-
 export function AchievementCards({ token, onUnauthorized }: { token: string; onUnauthorized: () => void }) {
+  const [params] = useSearchParams()
+  const selected = params.get('badge')
   const settings = useAccountPreferences()
   const [rewardError, setRewardError] = useState('')
   const load = useCallback((signal: AbortSignal) => listAchievements(token, signal), [token])
 
   const { data, error, retry } = useApiRequest(load, onUnauthorized, 'Couldn’t load achievements.')
+  useEffect(() => {
+    if (selected && data?.some(({ id }) => id === selected)) {
+      document.getElementById(`achievement-${selected}`)?.focus()
+    }
+  }, [data, selected])
+
   if (error) return (
     <div className="quest-actions">
       <p className="quest-error" role="alert">{error}</p>
@@ -49,8 +42,8 @@ export function AchievementCards({ token, onUnauthorized }: { token: string; onU
       {rewardError && <p role="alert">{rewardError}</p>}
       <ul className="achievement-grid" aria-label="Achievement milestones">
         {data.map(({ id, title, description, earned, current, target, cosmetic }) => (
-          <li key={id} className="panel achievement-card" data-achievement={id}>
-            <span className="achievement-icon"><img src={badgeArt.get(id) ?? badge} alt="" /></span>
+          <li key={id} className="panel achievement-card" data-achievement={id} id={`achievement-${id}`} tabIndex={selected === id ? -1 : undefined}>
+            <span className="achievement-icon"><img src={achievementArt(id)} alt="" /></span>
             <h2>{title}</h2>
             <p>{description}</p>
             <span className={`achievement-status ${earned ? 'is-earned' : ''}`}>

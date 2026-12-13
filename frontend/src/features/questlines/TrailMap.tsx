@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import type { Quest } from '../quests/questApi'
 import { getStepState, stepLabels } from './stepStatus'
 import willowTrailMap from './willow-trail-map.svg'
@@ -11,19 +12,36 @@ const segments = [
   'M306 231V211H387.5V177H431',
   'M431 177H480.5V130.5H558V65H598',
 ]
+function markerPosition(index: number) {
+  const [x, y] = mapPoints[index]
+  return { left: `${x / 682 * 100}%`, top: `${y / 453 * 100}%` }
+}
+
 export const trailMapCapacity = mapPoints.length
 
 export function TrailMap({ quests, next }: { quests: Quest[]; next?: Quest }) {
   const finished = quests.length > 0 && quests.every((quest) => quest.completed_at)
+
+  const finishedSegments = segments.slice(0, quests.length - 1)
+    .filter((_, index) => quests[index].completed_at && quests[index + 1].completed_at)
+  const nextIndex = next ? quests.findIndex(({ id }) => id === next.id) : -1
+  const previousIndex = nextIndex > 0 && quests[nextIndex - 1].completed_at ? nextIndex - 1 : nextIndex
+  const flagPosition = nextIndex >= 0 ? {
+    ...markerPosition(nextIndex),
+    '--flag-from-left': markerPosition(previousIndex).left,
+    '--flag-from-top': markerPosition(previousIndex).top,
+    '--flag-delay': `${finishedSegments.length * 135}ms`,
+  } as CSSProperties : undefined
 
   return (
     <figure className="panel line-map">
       <div className="line-map-art">
         <img src={willowTrailMap} alt="" width={682} height={453} />
         <svg className="line-map-segments" viewBox="0 0 682 453" aria-hidden="true">
-          {segments.slice(0, quests.length - 1).map((segment, index) =>
-            quests[index].completed_at && quests[index + 1].completed_at &&
-            <path key={segment} d={segment} fill="none" stroke="#ffdb75" strokeWidth={5} />)}
+          {finishedSegments.map((segment, index) => (
+            <path className="line-map-completed-segment" key={segment} d={segment} pathLength={1}
+              style={{ animationDelay: `${index * 135}ms` }} fill="none" stroke="#ffdb75" strokeWidth={5} />
+          ))}
         </svg>
         <span className="line-map-title">Willow Trail</span>
         <ol aria-hidden="true">
@@ -32,13 +50,13 @@ export function TrailMap({ quests, next }: { quests: Quest[]; next?: Quest }) {
             const finalStep = finished && index === quests.length - 1
             return (
               <li className={`line-marker ${state}${finalStep ? ' line-finish' : ''}`} key={quest.id}
-                style={{ left: `${mapPoints[index][0] / 682 * 100}%`, top: `${mapPoints[index][1] / 453 * 100}%` }}>
-                {state === 'current' && <img className="line-current-flag" src={pennant} alt="" />}
+                style={markerPosition(index)}>
                 {index + 1}{quest.milestone && <span className="line-milestone-star">★</span>}
               </li>
             )
           })}
         </ol>
+        {flagPosition && <img className="line-current-flag" style={flagPosition} src={pennant} alt="" />}
       </div>
       <ul className="line-legend">
         {Object.entries(stepLabels).map(([state, label]) => <li key={state} className={state}>{label}</li>)}
