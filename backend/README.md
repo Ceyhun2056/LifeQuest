@@ -225,3 +225,23 @@ alert per active incident, rate-limits repeats of the same rule to five minutes,
 and posts a recovery when the condition clears. Alerts contain no account,
 goal, or quest text. To verify the outage flow, stop FastAPI locally, wait
 for the alert, then restart it while leaving the worker running.
+
+### Optional Telegram commands
+
+1. Stop the command listener if one is already running. Each team member
+   should open a private chat with the bot and send `/start`.
+2. Run `python -m app.monitor_worker --find-users` from `backend/` (use the
+   virtual environment's Python). Match each printed ID to the teammate who
+   sent the message before adding it to the allowlist.
+3. Put the approved IDs in the local `.env`, for example
+   `TELEGRAM_ADMIN_IDS=123456789,987654321`. Restart FastAPI to pick up the
+   metrics counter, and start the monitoring worker as usual.
+4. Send `/start` again to register the private menu. Use `/status` to check
+   FastAPI, PostgreSQL and Groq. Use `/testalert` to send a test notification
+   to the configured channel. The command has a one-minute cooldown.
+
+Only allowlisted users can use the commands, and their replies go to their
+private bot chats. A zero Groq request count means the API has observed no
+Groq requests since it started. Commands are optional and use a separate
+listener from the alert scheduler. Use a single command listener per bot.
+For a second worker during the outage demo, pass `--alerts-only`.

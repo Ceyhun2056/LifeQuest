@@ -22,6 +22,7 @@ class MetricsSnapshot(BaseModel):
     # Preserve the metrics field used by existing Telegram workers.
     gemini_consecutive_failures: NonNegativeInt
     quest_completion_failures: NonNegativeInt
+    ai_requests_observed: NonNegativeInt | None = None
 
 
 class MonitoringMetrics:
@@ -31,6 +32,7 @@ class MonitoringMetrics:
         self._instance_id = uuid4().hex
         self._server_errors = deque()
         self._ai_failures = 0
+        self._ai_requests_observed = 0
         self._completion_failures = 0
 
     def record_http_error(self, status: int, route: str) -> None:
@@ -44,6 +46,7 @@ class MonitoringMetrics:
     def record_ai_request(self, outcome: str, status: int | None = None) -> None:
         if outcome != "not_configured":
             with self._lock:
+                self._ai_requests_observed += 1
                 self._ai_failures = 0 if outcome == "ok" else self._ai_failures + 1
         fields = {} if status is None else {"status": status}
         log_event("groq_request", logging.INFO if outcome == "ok" else logging.WARNING, outcome=outcome, **fields)
@@ -65,6 +68,7 @@ class MonitoringMetrics:
                 http_5xx_last_5m=len(self._server_errors),
                 gemini_consecutive_failures=self._ai_failures,
                 quest_completion_failures=self._completion_failures,
+                ai_requests_observed=self._ai_requests_observed,
             )
 
 

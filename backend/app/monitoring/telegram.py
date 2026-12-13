@@ -31,12 +31,25 @@ class Telegram:
             raise TelegramError("Telegram did not return a usable response.") from None
 
     def send(self, message: str) -> None:
-        self.call("sendMessage", {"chat_id": self.chat_id, "text": message})
+        self.reply(self.chat_id, message)
+
+    def reply(self, chat_id: str | int, message: str) -> None:
+        self.call("sendMessage", {"chat_id": chat_id, "text": message})
+
+    def updates(self, allowed: list[str], **options) -> list[dict]:
+        updates = self.call("getUpdates", {"allowed_updates": allowed, **options})
+        if not isinstance(updates, list):
+            raise TelegramError("Telegram did not return usable updates.")
+        return [update for update in updates if isinstance(update, dict)]
+
+    def set_chat_commands(self, chat_id: int, commands: list[dict[str, str]]) -> None:
+        self.call("setMyCommands", {
+            "scope": {"type": "chat", "chat_id": chat_id},
+            "commands": commands,
+        })
 
     def channel_ids(self) -> set[int]:
-        updates = self.call("getUpdates", {"allowed_updates": ["channel_post", "my_chat_member"]})
-        if not isinstance(updates, list):
-            raise TelegramError("Telegram did not return usable channel updates.")
+        updates = self.updates(["channel_post", "my_chat_member"])
         return {
             chat["id"]
             for update in updates

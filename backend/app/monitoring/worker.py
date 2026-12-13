@@ -4,6 +4,7 @@ import argparse
 import logging
 import os
 from dataclasses import dataclass
+from threading import Event, Thread
 from time import monotonic, sleep
 
 import httpx
@@ -11,6 +12,8 @@ from dotenv import load_dotenv
 from pydantic import ValidationError
 
 from app.config import ENV_FILE
+from app.monitoring.checks import is_healthy, read_metrics
+from app.monitoring.commands import CommandListener, TEST_MESSAGE, find_admin_ids, parse_admin_ids, status_message
 from app.monitoring.metrics import MetricsSnapshot
 from app.monitoring.telegram import Telegram, TelegramError
 
@@ -47,7 +50,7 @@ class Monitor:
     def __init__(self, client: httpx.Client, base_url: str, token: str, send, clock=monotonic):
         self.client = client
         self.base_url = base_url.rstrip("/")
-        self.headers = {"Authorization": f"Bearer {token}"}
+        self.token = token
         self.send = send
         self.clock = clock
         self.health_failures = 0
@@ -76,13 +79,7 @@ class Monitor:
         )
 
     def _is_healthy(self, path: str) -> bool:
-        try:
-            response = self.client.get(self.base_url + path)
-            response.raise_for_status()
-            body = response.json()
-            return isinstance(body, dict) and body.get("status") == "ok"
-        except (httpx.HTTPError, ValueError):
-            return False
+        return is_healthy(self.client, self.base_url, path)
 
     def poll_database(self) -> None:
         self.database_failures = 0 if self._is_healthy("/health/db") else self.database_failures + 1
@@ -93,9 +90,7 @@ class Monitor:
         self.health_alert.update(self.health_failures >= 3, self.send, self.clock())
 
         try:
-            response = self.client.get(self.base_url + "/metrics", headers=self.headers)
-            response.raise_for_status()
-            current = MetricsSnapshot.model_validate_json(response.content)
+            current = read_metrics(self.client, self.base_url, self.token)
         except (httpx.HTTPError, ValidationError):
             logger.warning("Could not read monitoring metrics. Check the API and MONITOR_METRICS_TOKEN.")
             return
@@ -131,11 +126,34 @@ class Monitor:
             sleep(max(0, min(next_api, next_database) - self.clock()))
 
 
+def run_with_commands(monitor: Monitor, bot_token: str, channel_id: str, admin_ids: set[int]) -> None:
+    stop = Event()
+
+    def listen() -> None:
+        # A separate client and thread keep Telegram polling off the alert scheduler.
+        with httpx.Client(timeout=5.0) as client:
+            telegram = Telegram(client, bot_token, channel_id)
+            listener = CommandListener(
+                telegram, admin_ids, lambda: status_message(client, monitor.base_url, monitor.token),
+            )
+            listener.run(stop)
+
+    thread = Thread(target=listen, name="telegram-commands")
+    thread.start()
+    try:
+        monitor.run()
+    finally:
+        stop.set()
+        thread.join()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--find-channel", action="store_true", help="List channel IDs from recent bot updates.")
     mode.add_argument("--test-alert", action="store_true", help="Send one Telegram test alert and exit.")
+    mode.add_argument("--find-users", action="store_true", help="List Telegram user IDs from recent private /start messages.")
+    mode.add_argument("--alerts-only", action="store_true", help="Run monitoring without the Telegram command listener.")
     args = parser.parse_args()
     load_dotenv(ENV_FILE)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
@@ -144,25 +162,37 @@ def main() -> None:
     logging.getLogger("httpcore").setLevel(logging.WARNING)
     chat_id = os.getenv("TELEGRAM_CHAT_ID", "").strip()
     token = os.getenv("MONITOR_METRICS_TOKEN", "").strip()
-    if not args.find_channel and not chat_id:
+    if not (args.find_channel or args.find_users) and not chat_id:
         parser.error("Set TELEGRAM_CHAT_ID.")
-    if not (args.find_channel or args.test_alert) and not token:
+    if not (args.find_channel or args.find_users or args.test_alert) and not token:
         parser.error("Set MONITOR_METRICS_TOKEN for the API and worker.")
     try:
+        bot_token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
         with httpx.Client(timeout=5.0) as client:
-            telegram = Telegram(client, os.getenv("TELEGRAM_BOT_TOKEN", "").strip(), chat_id)
+            telegram = Telegram(client, bot_token, chat_id)
             if args.find_channel:
                 channel_ids = telegram.channel_ids()
                 if not channel_ids:
                     raise TelegramError("No channel ID found. Post a message in the channel and try again.")
                 for channel_id in sorted(channel_ids):
                     print(channel_id)
+            elif args.find_users:
+                user_ids = find_admin_ids(telegram)
+                if not user_ids:
+                    raise TelegramError("No user IDs found. Send /start in a private chat with the bot and retry.")
+                for user_id in sorted(user_ids):
+                    print(user_id)
             elif args.test_alert:
-                telegram.send("[TEST] LifeQuest Telegram monitoring is connected.")
+                telegram.send(TEST_MESSAGE)
                 print("Telegram test alert sent.")
             else:
                 url = os.getenv("MONITOR_API_URL", "http://127.0.0.1:8000").strip()
-                Monitor(client, url, token, telegram.send).run()
+                monitor = Monitor(client, url, token, telegram.send)
+                admin_ids = set() if args.alerts_only else parse_admin_ids(os.getenv("TELEGRAM_ADMIN_IDS", ""))
+                if admin_ids:
+                    run_with_commands(monitor, bot_token, chat_id, admin_ids)
+                else:
+                    monitor.run()
     except (TelegramError, ValueError) as error:
         parser.exit(1, f"{error}\n")
     except KeyboardInterrupt:

@@ -422,6 +422,10 @@ The API stores counters in memory, so the monitoring setup uses one API
 process and one worker. Structured logs and Telegram messages use technical
 status information without including private goal or quest text.
 
+Optional [private Telegram commands](backend/README.md#optional-telegram-commands)
+let team members use `/start`, `/help`, `/status` and `/testalert`. The
+allowlist is configured in `backend/.env`.
+
 ## Verify the project
 
 - **Backend tests.** In `backend/`, set `LIFEQUEST_TEST_DATABASE_URL` to a
