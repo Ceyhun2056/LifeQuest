@@ -154,3 +154,15 @@ test('Telegram failure logs identify the cause without exposing the bot token', 
   await dispatch(privateMessage('/help'), env.TELEGRAM_WEBHOOK_SECRET, { ...env, TELEGRAM_BOT_TOKEN: 'invalid' })
   assert.ok(messages().includes('Telegram sendMessage failed: TELEGRAM_BOT_TOKEN has an invalid format'))
 })
+
+test('upstream redirects are never followed with credentials', async (t) => {
+  const warn = t.mock.method(console, 'warn', () => {})
+  const upstream = t.mock.method(globalThis, 'fetch', async (_url, options) => {
+    assert.equal(options.redirect, 'manual')
+    return Response.redirect('https://unexpected.example', 302)
+  })
+
+  await dispatch(privateMessage('/help'))
+  assert.equal(upstream.mock.calls.length, 1)
+  assert.ok(warn.mock.calls.some(({ arguments: [line] }) => line === 'Telegram sendMessage failed: HTTP 302'))
+})

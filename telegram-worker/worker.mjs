@@ -15,7 +15,8 @@ class UpstreamHttpError extends Error {
 
 async function readJson(url, options = {}) {
   const response = await fetch(url, {
-    redirect: 'error',
+    // Older Workers reject 'error'. Keep redirects manual and reject their non-2xx status.
+    redirect: 'manual',
     signal: AbortSignal.timeout(8_000),
     ...options,
   })
