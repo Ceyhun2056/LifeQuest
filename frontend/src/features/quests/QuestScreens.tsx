@@ -3,6 +3,7 @@ import { ApiError } from '../../shared/api/client'
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { deleteQuest, getQuest, listQuests, saveQuest, type Difficulty, type Quest, type QuestFields, type Repeat } from './questApi'
+import { useQuestCompletion, type QuestCompletionControls } from './useQuestCompletion'
 import { deadlineLabel, rewards } from './questPresentation'
 import { useApiRequest } from '../../shared/hooks/useApiRequest'
 import scrollIcon from './quest-scroll.svg'
@@ -116,7 +117,7 @@ function QuestForm({ quest, token, onUnauthorized }: { quest?: Quest; token: str
   )
 }
 
-function QuestDetails({ quest, token, onUnauthorized }: { quest: Quest; token: string; onUnauthorized: () => void }) {
+function QuestDetails({ quest, token, onUnauthorized, completion }: Access & { quest: Quest; completion: QuestCompletionControls }) {
   const navigate = useNavigate()
   const dialog = useRef<HTMLDialogElement>(null)
   const [pending, setPending] = useState(false)
@@ -154,7 +155,8 @@ function QuestDetails({ quest, token, onUnauthorized }: { quest: Quest; token: s
         <div><dt>Reward</dt><dd>+{rewards[quest.difficulty]} XP</dd></div>
       </dl>
       <div className="quest-actions">
-        <Link className="button button-primary" to={`/quests/${quest.id}/edit`}>Edit quest</Link>
+        {!quest.completed_at && <CompleteQuestButton quest={quest} completion={completion} />}
+        <Link className="button" to={`/quests/${quest.id}/edit`}>Edit quest</Link>
         <button type="button" className="button" onClick={() => { setError(''); dialog.current?.showModal() }}>Delete quest</button>
       </div>
       <dialog ref={dialog} className="panel quest-dialog" aria-labelledby="delete-quest-title" onCancel={(event) => { if (pending) event.preventDefault() }}>
@@ -175,19 +177,37 @@ function QuestDetails({ quest, token, onUnauthorized }: { quest: Quest; token: s
 
 type Access = { token: string; onUnauthorized: () => void }
 
-function SelectedQuest({ mode, token, onUnauthorized }: Access & { mode: 'view' | 'edit' }) {
+function CompleteQuestButton({ quest, completion }: { quest: Quest; completion: QuestCompletionControls }) {
+  return (
+    <button type="button" className="button button-mint quest-complete-button"
+      aria-label={`Mark "${quest.title}" complete`} disabled={completion.pendingId !== undefined}
+      onClick={() => completion.complete(quest.id)}>
+      {completion.pendingId === quest.id ? 'Saving…' : 'Mark complete'}
+    </button>
+  )
+}
+
+function SelectedQuest({ mode, token, onUnauthorized, revision, completion }: Access & {
+  mode: 'view' | 'edit'
+  revision: number
+  completion: QuestCompletionControls
+}) {
   const { questId = '' } = useParams()
   const load = useCallback((signal: AbortSignal) => getQuest(token, questId, signal), [token, questId])
-  const { data, error, retry } = useApiRequest(load, onUnauthorized, 'Couldn’t load this quest.', 0, errorText)
+  const { data, error, retry } = useApiRequest(load, onUnauthorized, 'Couldn’t load this quest.', revision, errorText)
   if (error) {
     return <section className="panel quest-editor"><p role="alert">{error}</p><button className="button" onClick={retry}>Try again</button></section>
   }
   if (!data) return <p role="status">Loading quest…</p>
   if (mode === 'edit') return <QuestForm key={data.id} quest={data} token={token} onUnauthorized={onUnauthorized} />
-  return <QuestDetails key={data.id} quest={data} token={token} onUnauthorized={onUnauthorized} />
+  return <QuestDetails key={data.id} quest={data} token={token} onUnauthorized={onUnauthorized} completion={completion} />
 }
 
-function QuestBoard({ token, onUnauthorized, editor, revision }: Access & { editor?: ReactNode; revision: number }) {
+function QuestBoard({ token, onUnauthorized, editor, revision, completion }: Access & {
+  editor: ReactNode
+  revision: number
+  completion: ReturnType<typeof useQuestCompletion>
+}) {
   const [completed, setCompleted] = useState(false)
   const [sortByDeadline, setSortByDeadline] = useState(false)
   const load = useCallback((signal: AbortSignal) => listQuests(token, signal), [token])
@@ -208,6 +228,8 @@ function QuestBoard({ token, onUnauthorized, editor, revision }: Access & { edit
         <button type="button" aria-pressed={!completed} className={`button ${completed ? '' : 'button-primary'}`} onClick={() => setCompleted(false)}>Active</button>
         <button type="button" aria-pressed={completed} className={`button ${completed ? 'button-primary' : ''}`} onClick={() => setCompleted(true)}>Completed</button>
       </div>
+      <div role="status" className={completion.notice ? 'quest-completion-notice' : 'sr-only'}>{completion.notice}</div>
+      {completion.error && <p role="alert" className="quest-error quest-completion-notice">{completion.error}</p>}
       <div className="quest-screen-grid">
         <section className="panel quest-results" aria-labelledby="quest-results-title">
           <div className="quest-results-heading">
@@ -219,13 +241,14 @@ function QuestBoard({ token, onUnauthorized, editor, revision }: Access & { edit
           {shown?.length === 0 && <TrailEmptyState>{completed ? 'No completed quests yet.' : 'No active quests yet.'}</TrailEmptyState>}
           <ul className="quest-result-list">
             {shown?.map((quest) => (
-              <li key={quest.id}>
+              <li key={quest.id} className="quest-result-row">
                 <Link className="quest-result" to={`/quests/${quest.id}`}>
                   <span className="quest-marker" aria-hidden="true">{quest.completed_at ? '✓' : ''}</span>
                   <span><strong>{quest.title}</strong><small>{quest.due_at ? dateFormat.format(new Date(quest.due_at)) : 'No deadline'}</small></span>
                   {!quest.completed_at && quest.due_at && <span className={`quest-badge ${deadlineLabel(quest.due_at) === 'Overdue' ? 'quest-late' : ''}`}>{deadlineLabel(quest.due_at)}</span>}
                   <span className="quest-xp">+{rewards[quest.difficulty]} XP</span>
                 </Link>
+                {!quest.completed_at && <CompleteQuestButton quest={quest} completion={completion} />}
               </li>
             ))}
           </ul>
@@ -238,18 +261,19 @@ function QuestBoard({ token, onUnauthorized, editor, revision }: Access & { edit
 
 export function QuestScreens(props: Access) {
   const [revision, setRevision] = useState(0)
-  // Mutations navigate with a flag to refresh the board even when the editor changes.
+  const completion = useQuestCompletion(props.token, props.onUnauthorized, () => setRevision((value) => value + 1))
+  // Create, edit, and delete navigate with a flag to refresh the shared quest list.
   const location = useLocation()
   useEffect(() => {
     if (location.state?.questChanged) setRevision((value) => value + 1)
   }, [location.key, location.state])
   return (
-    <QuestBoard {...props} revision={revision} editor={
+    <QuestBoard {...props} revision={revision} completion={completion} editor={
       <Routes>
         <Route index element={null} />
         <Route path="new" element={<QuestForm {...props} key="new" />} />
-        <Route path=":questId" element={<SelectedQuest key={location.key} {...props} mode="view" />} />
-        <Route path=":questId/edit" element={<SelectedQuest key={location.key} {...props} mode="edit" />} />
+        <Route path=":questId" element={<SelectedQuest key={location.key} {...props} mode="view" revision={revision} completion={completion} />} />
+        <Route path=":questId/edit" element={<SelectedQuest key={location.key} {...props} mode="edit" revision={revision} completion={completion} />} />
         <Route path="*" element={<p role="alert">Quest not found.</p>} />
       </Routes>
     } />

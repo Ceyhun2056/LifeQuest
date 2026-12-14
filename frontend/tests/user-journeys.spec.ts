@@ -267,3 +267,42 @@ test('shows a quill during a live draft request and reveals the returned editabl
   await expect(page.locator('.line-current-flag')).toBeVisible()
   await expect(page.locator('.line-current-flag')).toHaveCSS('animation-name', 'trail-pass-flag')
 })
+
+test('shows a seven-step map and completes a quest from Dashboard View all', async ({ page }, testInfo) => {
+  await registerAndSignIn(page)
+  if (testInfo.project.name === 'mobile') {
+    await page.setViewportSize({ width: 320, height: 720 })
+    await expect(nav(page, 'Weekly planner').getByText('Planner', { exact: true })).toBeVisible()
+    await expect(nav(page, 'Achievements').getByText('Badges', { exact: true })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Choose character', exact: true })).toHaveCSS('min-height', '44px')
+    await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toHaveCSS('min-height', '44px')
+  }
+
+  const quests = Array.from({ length: 7 }, (_, index) => ({
+    title: `Study topic ${index + 1}`, due_date: '', difficulty: 'easy', description: '',
+  }))
+  await page.route('**/api/ai/questline-drafts', (route) => route.fulfill({
+    json: { title: 'Seven-step study plan', goal: 'Prepare for the quiz', quests },
+  }))
+  await page.getByRole('link', { name: 'Generate questline', exact: true }).click()
+  await page.getByRole('textbox', { name: 'Goal', exact: true }).fill('Prepare for the quiz')
+  await page.getByRole('button', { name: 'Generate draft', exact: true }).click()
+  await page.getByRole('button', { name: 'Save questline · 7 quests' }).click()
+  const map = page.getByRole('figure', { name: 'Questline map' })
+  await expect(map).toBeVisible()
+  await expect(map.locator('.line-marker')).toHaveCount(7)
+  await expect(map.locator('.line-map-art').last().locator('.line-marker').last()).toHaveText('7')
+  await page.getByRole('link', { name: 'List view', exact: true }).click()
+  await expect(map).toHaveCount(0)
+  await page.getByRole('link', { name: 'Map view', exact: true }).click()
+  await expect(map).toBeVisible()
+
+  await nav(page, 'Dashboard').click()
+  await page.getByRole('link', { name: 'View all', exact: true }).click()
+  await page.getByRole('button', { name: 'Mark "Study topic 1" complete' }).click()
+  await expect(page.getByRole('status')).toHaveText('Study topic 1 completed. Earned 10 XP.')
+  await page.getByRole('button', { name: 'Completed', exact: true }).click()
+  await expect(page.getByRole('link', { name: /Study topic 1/ })).toBeVisible()
+  await nav(page, 'Dashboard').click()
+  await expect(page.getByText('10 / 100 XP', { exact: true })).toBeVisible()
+})

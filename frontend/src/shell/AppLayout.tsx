@@ -12,8 +12,8 @@ const navigation = [
   { label: 'Dashboard', path: '/', icon: dashboard },
   { label: 'Quests', path: '/quests', icon: quest },
   { label: 'Questlines', path: '/questlines', icon: map },
-  { label: 'Achievements', path: '/achievements', icon: badge },
-  { label: 'Weekly planner', path: '/planner', icon: quest },
+  { label: 'Achievements', mobileLabel: 'Badges', path: '/achievements', icon: badge },
+  { label: 'Weekly planner', mobileLabel: 'Planner', path: '/planner', icon: quest },
   { label: 'Settings', path: '/settings', icon: spark },
 ]
 
@@ -47,7 +47,7 @@ export function AppLayout({ session, onSignOut }: { session: AccountSession; onS
   }
 
   const signOutButton = (
-    <button type="button" className="account-sign-out" disabled={signingOut} onClick={endSession}>
+    <button type="button" className="button account-sign-out" disabled={signingOut} onClick={endSession}>
       {signingOut ? 'Signing out…' : 'Sign out'}
     </button>
   )
@@ -58,9 +58,11 @@ export function AppLayout({ session, onSignOut }: { session: AccountSession; onS
       <aside className="sidebar">
         <Brand />
         <nav aria-label="Main navigation" className="nav">
-          {navigation.map(({ label, path, icon }) => (
-            <NavLink key={path} to={path} end={path === '/'}>
-              <img src={icon} alt="" /><span>{label}</span>
+          {navigation.map(({ label, mobileLabel, path, icon }) => (
+            <NavLink key={path} to={path} end={path === '/'} aria-label={label}>
+              <img src={icon} alt="" />
+              <span className={mobileLabel ? 'nav-desktop-label' : undefined}>{label}</span>
+              {mobileLabel && <span className="nav-mobile-label">{mobileLabel}</span>}
             </NavLink>
           ))}
         </nav>
@@ -71,7 +73,7 @@ export function AppLayout({ session, onSignOut }: { session: AccountSession; onS
       </aside>
       <header className="mobile-header"><Brand /><Link className="button button-mint" to="/quests/new">+ New quest</Link></header>
       <main id="main-content" className="main" tabIndex={-1}>
-        <div className="mobile-account"><Link className="mobile-character" to="/character">Choose character</Link>{!settingsOpen && signOutButton}</div>
+        <div className="mobile-account"><Link className="button button-mint" to="/character">Choose character</Link>{!settingsOpen && signOutButton}</div>
         {signOutError && <p className="auth-feedback auth-error" role="alert">Couldn’t sign out. Try again.</p>}
         <Outlet context={{ endSession, signingOut } satisfies AccountLayoutActions} />
       </main>

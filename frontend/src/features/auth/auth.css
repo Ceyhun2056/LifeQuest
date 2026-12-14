@@ -1,8 +1,3 @@
-.mobile-account { display: none; }
-.account-details { min-width: 0; overflow-wrap: anywhere; }
-.account-details strong { font-size: 12px; }
-.account-sign-out { display: block; color: #f8efd9; font-size: 13px; text-decoration: underline; cursor: pointer; }
-.account-sign-out:disabled { cursor: default; }
 .auth-error { background: #f5dfe1; border-color: #86394d; color: #86394d; margin-bottom: 14px; }
 
 .auth-layout {
@@ -105,8 +100,6 @@
 .auth-feedback { background: var(--color-lavender); border: 1px solid #bba9dc; font-size: 14px; margin-top: 14px; padding: 10px; }
 
 @media (max-width: 760px) {
-  .mobile-account { display: flex; justify-content: flex-end; margin-bottom: 10px; }
-  .mobile-account .account-sign-out { color: var(--color-ink); }
   .auth-layout { grid-template-columns: minmax(0, 1fr); align-content: start; }
   .auth-scenic { padding: 16px; }
   .auth-tagline, .auth-intro, .auth-scene { display: none; }

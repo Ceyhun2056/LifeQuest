@@ -28,6 +28,7 @@
 .line-form button:disabled { opacity: .65; }
 .line-detail-grid { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); gap: 24px; }
 .line-map { align-self: start; min-width: 0; }
+.line-map-art + .line-map-art { margin-top: 5px; }
 .line-map-art { position: relative; overflow: hidden; }
 .line-map-art img { display: block; max-width: 100%; width: 682px; height: auto; margin-inline: auto; }
 .line-map-art { max-width: 682px; margin-inline: auto; }
@@ -71,12 +72,9 @@
   .line-steps > li { grid-template-columns: 32px minmax(0, 1fr); }
   .line-steps .line-marker { grid-row: span 2; }
   .line-steps .line-state, .line-steps .button { grid-column: 2; }
-  .line-detail-grid:not(.line-show-map) .line-map, .line-detail-grid:not(.line-show-map) + .line-next:not(.line-finished-summary) { display: none; }
-  .line-show-map .line-steps .button { display: none; }
-  .line-map-action-desktop { display: none; }
 }
 @media (min-width: 761px) {
-  .line-map-action-mobile, .line-detail-grid .line-steps .button { display: none; }
+  .line-detail-grid .line-steps .button { display: none; }
 }
 
 .line-template-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }

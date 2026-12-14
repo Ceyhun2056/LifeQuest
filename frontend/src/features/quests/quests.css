@@ -43,3 +43,9 @@
 
 .quest-fields .milestone-control { display: flex; flex-direction: row; align-items: center; gap: 8px; }
 .quest-fields .milestone-control input { width: 18px; height: 18px; margin: 0; accent-color: var(--color-purple); }
+
+.quest-result-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.quest-result-row .quest-result { flex: 1 1 220px; min-width: 0; }
+.quest-result-row .quest-complete-button { min-height: 44px; }
+.quest-complete-button:disabled { opacity: .65; cursor: default; }
+.quest-completion-notice { margin-bottom: 14px; font-weight: 700; }

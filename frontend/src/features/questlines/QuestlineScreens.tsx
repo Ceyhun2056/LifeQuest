@@ -7,7 +7,7 @@ import { Link, Route, Routes, useNavigate, useParams, useSearchParams } from 're
 import { listQuests, type Quest } from '../quests/questApi'
 import { useApiRequest } from '../../shared/hooks/useApiRequest'
 import { createQuestline, getQuestline, listQuestlines, type Questline, type QuestlineDetail } from './questlineApi'
-import { TrailMap, trailMapCapacity } from './TrailMap'
+import { TrailMap } from './TrailMap'
 import { getStepState, stepLabels } from './stepStatus'
 import './questlines.css'
 
@@ -193,22 +193,18 @@ function QuestlineView({ token, onUnauthorized }: Session) {
   const load = useCallback((signal: AbortSignal) => getQuestline(token, lineId, signal), [token, lineId])
   const { data: line, error, retry } = useApiRequest(load, onUnauthorized, 'Couldn’t load this questline.', 0, errorText)
   const next = line?.quests.find((quest) => !quest.completed_at)
-  const canShowMap = !!line?.quests.length && line.quests.length <= trailMapCapacity
-  const view = params.get('view')
-  const map = canShowMap && view !== 'list'
+  const canShowMap = Boolean(line?.quests.length)
+  const map = canShowMap && params.get('view') !== 'list'
 
   return (
     <>
       <Heading title={line?.title ?? 'Questline'} description={line?.goal || undefined} actions={<>
-        {canShowMap && <>
-          <Link className="button line-map-action-desktop" to={map ? '?view=list' : '?view=map'}>{map ? 'List view' : 'Map view'}</Link>
-          <Link className="button line-map-action-mobile" to={view === 'map' ? '?view=list' : '?view=map'}>{view === 'map' ? 'List view' : 'Map view'}</Link>
-        </>}
+        {canShowMap && <Link className="button" to={map ? '?view=list' : '?view=map'}>{map ? 'List view' : 'Map view'}</Link>}
         {line && <Link className="button" to={`/questlines/${line.id}/suggestions`}>View suggested quests</Link>}
         <Link className="button" to="/questlines">Back to questlines</Link>
       </>} />
       {line ? <>
-        <div className={map ? `line-detail-grid${view === 'map' ? ' line-show-map' : ''}` : undefined}>
+        <div className={map ? 'line-detail-grid' : undefined}>
           {map && <TrailMap quests={line.quests} next={next} />}
           <QuestlineSteps line={line} next={next} />
         </div>

@@ -31,6 +31,11 @@
   .emblem img, .nav img { width: 18px; height: 18px; }
   .nav { display: grid; gap: 12px; border-top: 2px solid #524466; padding-top: 25px; }
   .nav a { @apply flex items-center font-medium; gap: 12px; min-height: 45px; padding: 0 13px; border: 2px solid transparent; border-radius: 3px; color: #e7dcf4; font-size: 15px; }
+  .nav-mobile-label, .mobile-account { display: none; }
+  .account-details { min-width: 0; overflow-wrap: anywhere; }
+  .account-details strong { font-size: 12px; }
+  .account .account-sign-out { display: flex; color: var(--color-ink); min-height: 32px; margin-top: 6px; padding: 4px 9px; }
+  .account-sign-out:disabled { opacity: .65; cursor: default; }
   .nav a:hover { background: #443657; }
   .nav a.active { @apply bg-gold text-ink font-bold; border-color: #d6aa56; }
   .account { @apply flex items-center; margin-top: auto; padding: 6px; gap: 10px; background: #443657; color: #faf3e4; border: 2px solid #69577d; border-radius: 2px; min-height: 59px; }
@@ -101,12 +106,16 @@
 }
 
 @media (max-width: 760px) {
-  .app-shell { display: block; padding-bottom: 64px; }
+  .app-shell { display: block; padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
   .sidebar { display: contents; }
   .sidebar > .brand, .sidebar .account, .desktop-action { display: none; }
   .nav { @apply bg-deep; position: fixed; z-index: 2; inset: auto 0 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; min-height: 64px; padding: 6px 2px max(6px, env(safe-area-inset-bottom)); border: none; }
-  .nav a { flex-direction: column; justify-content: center; gap: 3px; padding: 2px 0; font-size: clamp(8px, 2.6vw, 12px); }
+  .nav a { flex-direction: column; justify-content: center; gap: 4px; min-width: 0; min-height: 48px; padding: 2px 0; font-size: clamp(9px, 2.5vw, 12px); line-height: 1.2; white-space: nowrap; }
   .nav a.active { color: #ffdd88; background: #5e4968; border-color: transparent; }
+  .nav-desktop-label { display: none; }
+  .nav-mobile-label { display: inline; }
+  .mobile-account { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-bottom: 14px; }
+  .mobile-account .button { min-height: 44px; padding-inline: 12px; font-size: 13px; }
   .mobile-header { @apply flex bg-deep items-center justify-between; gap: 7px; min-height: 69px; padding: 9px 16px; }
   .mobile-header .button { padding-inline: 12px; white-space: nowrap; }
   .main { padding: 18px 16px 17px; }
