@@ -7,6 +7,7 @@ import quest from '../assets/icons/pixel-icon-quest.svg'
 import spark from '../assets/icons/pixel-icon-spark.svg'
 import { characters } from '../features/character/characters'
 import { signOut, type AccountSession } from '../features/auth/accountApi'
+import { MobileAccountMenu } from './MobileAccountMenu'
 
 const navigation = [
   { label: 'Dashboard', path: '/', icon: dashboard },
@@ -14,7 +15,7 @@ const navigation = [
   { label: 'Questlines', path: '/questlines', icon: map },
   { label: 'Achievements', mobileLabel: 'Badges', path: '/achievements', icon: badge },
   { label: 'Weekly planner', mobileLabel: 'Planner', path: '/planner', icon: quest },
-  { label: 'Settings', path: '/settings', icon: spark },
+  { label: 'Settings', path: '/settings', icon: spark, desktopOnly: true },
 ]
 
 function Brand() {
@@ -32,6 +33,7 @@ export function AppLayout({ session, onSignOut }: { session: AccountSession; onS
   const settingsOpen = useMatch("/settings") !== null
   const [signingOut, setSigningOut] = useState(false)
   const [signOutError, setSignOutError] = useState(false)
+  const portrait = characters[session.account.avatar].portrait
 
   async function endSession() {
     setSignOutError(false)
@@ -55,11 +57,18 @@ export function AppLayout({ session, onSignOut }: { session: AccountSession; onS
   return (
     <div className="app-shell">
       <a className="skip-link" href="#main-content">Skip to content</a>
+      <header className="mobile-header">
+        <Brand />
+        <div className="mobile-header-actions">
+          <Link className="button button-mint" to="/quests/new">+ New quest</Link>
+          <MobileAccountMenu portrait={portrait} signingOut={signingOut} onSignOut={endSession} />
+        </div>
+      </header>
       <aside className="sidebar">
         <Brand />
         <nav aria-label="Main navigation" className="nav">
-          {navigation.map(({ label, mobileLabel, path, icon }) => (
-            <NavLink key={path} to={path} end={path === '/'} aria-label={label}>
+          {navigation.map(({ label, mobileLabel, path, icon, desktopOnly }) => (
+            <NavLink key={path} to={path} end={path === '/'} aria-label={label} className={desktopOnly ? 'nav-desktop-only' : undefined}>
               <img src={icon} alt="" />
               <span className={mobileLabel ? 'nav-desktop-label' : undefined}>{label}</span>
               {mobileLabel && <span className="nav-mobile-label">{mobileLabel}</span>}
@@ -67,13 +76,11 @@ export function AppLayout({ session, onSignOut }: { session: AccountSession; onS
           ))}
         </nav>
         <div className="account">
-          <Link to="/character" className="avatar" aria-label="Choose your character"><img src={characters[session.account.avatar].portrait} alt="" /></Link>
+          <Link to="/character" className="avatar" aria-label="Choose your character"><img src={portrait} alt="" /></Link>
           <span className="account-details"><strong>{session.account.email}</strong>{!settingsOpen && signOutButton}</span>
         </div>
       </aside>
-      <header className="mobile-header"><Brand /><Link className="button button-mint" to="/quests/new">+ New quest</Link></header>
       <main id="main-content" className="main" tabIndex={-1}>
-        <div className="mobile-account"><Link className="button button-mint" to="/character">Choose character</Link>{!settingsOpen && signOutButton}</div>
         {signOutError && <p className="auth-feedback auth-error" role="alert">Couldn’t sign out. Try again.</p>}
         <Outlet context={{ endSession, signingOut } satisfies AccountLayoutActions} />
       </main>

@@ -31,7 +31,7 @@
   .emblem img, .nav img { width: 18px; height: 18px; }
   .nav { display: grid; gap: 12px; border-top: 2px solid #524466; padding-top: 25px; }
   .nav a { @apply flex items-center font-medium; gap: 12px; min-height: 45px; padding: 0 13px; border: 2px solid transparent; border-radius: 3px; color: #e7dcf4; font-size: 15px; }
-  .nav-mobile-label, .mobile-account { display: none; }
+  .nav-mobile-label { display: none; }
   .account-details { min-width: 0; overflow-wrap: anywhere; }
   .account-details strong { font-size: 12px; }
   .account .account-sign-out { display: flex; color: var(--color-ink); min-height: 32px; margin-top: 6px; padding: 4px 9px; }
@@ -109,15 +109,34 @@
   .app-shell { display: block; padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
   .sidebar { display: contents; }
   .sidebar > .brand, .sidebar .account, .desktop-action { display: none; }
-  .nav { @apply bg-deep; position: fixed; z-index: 2; inset: auto 0 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; min-height: 64px; padding: 6px 2px max(6px, env(safe-area-inset-bottom)); border: none; }
+  .nav { @apply bg-deep; position: fixed; z-index: 2; inset: auto 0 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; min-height: 64px; padding: 6px 2px max(6px, env(safe-area-inset-bottom)); border: none; }
   .nav a { flex-direction: column; justify-content: center; gap: 4px; min-width: 0; min-height: 48px; padding: 2px 0; font-size: clamp(9px, 2.5vw, 12px); line-height: 1.2; white-space: nowrap; }
   .nav a.active { color: #ffdd88; background: #5e4968; border-color: transparent; }
-  .nav-desktop-label { display: none; }
+  .nav-desktop-label, .nav a.nav-desktop-only { display: none; }
   .nav-mobile-label { display: inline; }
-  .mobile-account { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-bottom: 14px; }
-  .mobile-account .button { min-height: 44px; padding-inline: 12px; font-size: 13px; }
   .mobile-header { @apply flex bg-deep items-center justify-between; gap: 7px; min-height: 69px; padding: 9px 16px; }
-  .mobile-header .button { padding-inline: 12px; white-space: nowrap; }
+  .mobile-header .brand { font-size: clamp(9px, 2.8vw, 12px); gap: 6px; }
+  .mobile-header-actions { display: flex; align-items: center; gap: 8px; }
+  .mobile-header-actions > .button { padding-inline: 10px; white-space: nowrap; }
+  .mobile-account-menu { position: relative; }
+  .mobile-account-trigger { width: 44px; height: 44px; cursor: pointer; }
+  .mobile-account-trigger img { image-rendering: pixelated; }
+  .mobile-account-trigger[aria-expanded="true"] { border-color: var(--color-gold); }
+  .mobile-account-panel {
+    position: absolute;
+    z-index: 3;
+    inset: calc(100% + 8px) 0 auto auto;
+    width: 11rem;
+    max-width: calc(100vw - 2rem);
+    padding: 6px;
+  }
+  .mobile-account-panel .button {
+    justify-content: flex-start;
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 10px;
+    border-color: transparent;
+  }
   .main { padding: 18px 16px 17px; }
   .screen-title { padding-bottom: 0; margin-bottom: 20px; border: none; }
   .screen-title h1 { font-size: 17px; }

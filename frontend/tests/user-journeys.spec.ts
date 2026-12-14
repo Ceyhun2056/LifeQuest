@@ -26,8 +26,22 @@ async function signIn(page: Page, email: string, destination = 'Dashboard') {
   await expect(page.getByRole('heading', { name: destination, exact: true })).toBeVisible()
 }
 
-function nav(page: Page, name: 'Dashboard' | 'Quests' | 'Questlines' | 'Weekly planner' | 'Achievements' | 'Settings') {
+function nav(page: Page, name: 'Dashboard' | 'Quests' | 'Questlines' | 'Weekly planner' | 'Achievements') {
   return page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name, exact: true })
+}
+
+function accountMenu(page: Page) {
+  return page.getByRole('button', { name: 'Account menu', exact: true })
+}
+
+async function revealAccountMenu(page: Page) {
+  const trigger = accountMenu(page)
+  if (await trigger.isVisible()) await trigger.click()
+}
+
+async function openSettings(page: Page) {
+  await revealAccountMenu(page)
+  await page.getByRole('link', { name: 'Settings', exact: true }).click()
 }
 
 test('registers, completes a quest, and keeps the earned XP after signing in again', async ({ page }) => {
@@ -64,6 +78,7 @@ test('registers, completes a quest, and keeps the earned XP after signing in aga
   await expect(page.locator('#achievement-first-quest')).toBeFocused()
   await nav(page, 'Dashboard').click()
 
+  await revealAccountMenu(page)
   await page.getByRole('button', { name: 'Sign out', exact: true }).click()
   await expect(page).toHaveURL(/\/sign-in$/)
   await signIn(page, email)
@@ -106,6 +121,7 @@ test('shows journal progress and restores the chosen character across sessions',
   expect(registered.status()).toBe(201)
   await page.goto('/sign-in')
   await signIn(page, email)
+  await revealAccountMenu(page)
   await page.getByRole('link', { name: /Choose (your )?character/ }).click()
   await page.getByText('Stargazer', { exact: true }).click()
   await expect(page.getByRole('radio', { name: /Stargazer/ })).toBeChecked()
@@ -129,6 +145,7 @@ test('shows journal progress and restores the chosen character across sessions',
   await expect(page.getByText('Read the project proposal', { exact: true })).toBeVisible()
 
   await nav(page, 'Dashboard').click()
+  await revealAccountMenu(page)
   await page.getByRole('button', { name: 'Sign out', exact: true }).click()
   await signIn(page, email)
   await expect(page.getByAltText('Stargazer and a companion on Willow Trail')).toBeVisible()
@@ -212,7 +229,7 @@ test('edits a template and persists an earned reward, theme, and motion setting'
   await expect(steps.getByText('Read the course outline')).toBeVisible()
   await expect(steps.getByText('★ Milestone', { exact: true })).toHaveCount(2)
 
-  await nav(page, 'Settings').click()
+  await openSettings(page)
   await page.getByRole('button', { name: 'Moonlit Trail' }).click()
   await expect(page.locator('.account-appearance')).toHaveAttribute('data-theme', 'moonlit')
   await page.getByRole('button', { name: 'Reduce animations' }).click()
@@ -238,7 +255,7 @@ test('edits a template and persists an earned reward, theme, and motion setting'
   await nav(page, 'Achievements').click()
   await page.getByRole('button', { name: 'Equip Profile frame' }).click()
   await expect(page.locator('.account-appearance')).toHaveAttribute('data-cosmetic', 'frame')
-  await nav(page, 'Settings').click()
+  await openSettings(page)
   await page.getByRole('button', { name: 'Sign out', exact: true }).click()
   await signIn(page, email, 'Settings')
   await nav(page, 'Dashboard').click()
@@ -288,8 +305,24 @@ test('shows a seven-step map and completes a quest from Dashboard View all', asy
     await page.setViewportSize({ width: 320, height: 720 })
     await expect(nav(page, 'Weekly planner').getByText('Planner', { exact: true })).toBeVisible()
     await expect(nav(page, 'Achievements').getByText('Badges', { exact: true })).toBeVisible()
+    const bottomNav = page.getByRole('navigation', { name: 'Main navigation' })
+    await expect(bottomNav.getByRole('link')).toHaveCount(5)
+    await expect(bottomNav.getByRole('link', { name: 'Settings' })).toHaveCount(0)
+    const trigger = accountMenu(page)
+    await expect(trigger).toHaveCSS('width', '44px')
+    await expect(trigger).toBeInViewport({ ratio: 1 })
+    await expect(page.getByRole('banner').getByRole('link', { name: '+ New quest', exact: true })).toBeInViewport({ ratio: 1 })
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    await trigger.click()
+    await expect(page.getByRole('link', { name: 'Settings', exact: true })).toBeInViewport({ ratio: 1 })
     await expect(page.getByRole('link', { name: 'Choose character', exact: true })).toHaveCSS('min-height', '44px')
     await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toHaveCSS('min-height', '44px')
+    await page.keyboard.press('Escape')
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    await expect(trigger).toBeFocused()
+    await trigger.click()
+    await page.getByRole('heading', { name: 'Dashboard', exact: true }).click()
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false')
   }
 
   const quests = Array.from({ length: 7 }, (_, index) => ({
