@@ -132,3 +132,25 @@ test('scheduled monitor persists incidents across invocations and sends recovery
   assert.equal(messages.filter((text) => /failed quest completion/.test(text)).length, 2)
   assert.equal(messages.filter((text) => /^\[RECOVERED\] LifeQuest Groq/.test(text)).length, 1)
 })
+
+test('Telegram failure logs identify the cause without exposing the bot token', async (t) => {
+  const warn = t.mock.method(console, 'warn', () => {})
+  const upstream = t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 401 }))
+  const runtime = { ...env, TELEGRAM_BOT_TOKEN: `  ${env.TELEGRAM_BOT_TOKEN}  ` }
+  await dispatch(privateMessage('/start'), env.TELEGRAM_WEBHOOK_SECRET, runtime)
+  assert.equal(upstream.mock.calls.length, 2)
+  assert.match(upstream.mock.calls[0].arguments[0], /bot123:test-fixture\/setMyCommands$/)
+
+  const messages = () => warn.mock.calls.map(({ arguments: [line] }) => line)
+  assert.ok(messages().includes('Telegram setMyCommands failed: HTTP 401'))
+  assert.ok(messages().includes('Telegram sendMessage failed: HTTP 401'))
+  assert.ok(messages().every((line) => !line.includes(env.TELEGRAM_BOT_TOKEN)))
+
+  upstream.mock.mockImplementation(async () => { throw new Error(`Network error: ${env.TELEGRAM_BOT_TOKEN}`) })
+  await dispatch(privateMessage('/help'))
+  assert.ok(messages().includes('Telegram sendMessage failed: could not reach Telegram'))
+  assert.ok(messages().every((line) => !line.includes(env.TELEGRAM_BOT_TOKEN)))
+
+  await dispatch(privateMessage('/help'), env.TELEGRAM_WEBHOOK_SECRET, { ...env, TELEGRAM_BOT_TOKEN: 'invalid' })
+  assert.ok(messages().includes('Telegram sendMessage failed: TELEGRAM_BOT_TOKEN has an invalid format'))
+})

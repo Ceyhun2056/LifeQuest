@@ -6,13 +6,20 @@ const commands = [
 ]
 const help = commands.map(({ command, description }) => `/${command} — ${description}`).join('\n')
 
+class UpstreamHttpError extends Error {
+  constructor(status) {
+    super(`Upstream HTTP ${status}`)
+    this.status = status
+  }
+}
+
 async function readJson(url, options = {}) {
   const response = await fetch(url, {
     redirect: 'error',
     signal: AbortSignal.timeout(8_000),
     ...options,
   })
-  if (!response.ok) throw new Error(`Upstream HTTP ${response.status}`)
+  if (!response.ok) throw new UpstreamHttpError(response.status)
   return response.json()
 }
 
@@ -62,16 +69,38 @@ async function checkLifeQuest(env) {
   return { api, database, metrics }
 }
 
+function telegramFailure(method, reason) {
+  // Fetch errors can include a URL containing the bot token. Log only known fields.
+  console.warn(`Telegram ${method} failed: ${reason}`)
+  return new Error('Telegram request failed')
+}
+
 async function telegram(env, method, body) {
-  if (!/^\d+:[\w-]+$/.test(env.TELEGRAM_BOT_TOKEN ?? '')) {
-    throw new Error('Configure the Telegram bot token')
+  const token = typeof env.TELEGRAM_BOT_TOKEN === 'string' ? env.TELEGRAM_BOT_TOKEN.trim() : ''
+  if (!token) throw telegramFailure(method, 'TELEGRAM_BOT_TOKEN is missing')
+  if (!/^\d+:[\w-]+$/.test(token)) {
+    throw telegramFailure(method, 'TELEGRAM_BOT_TOKEN has an invalid format')
   }
-  const result = await readJson(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/${method}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  })
-  if (!result.ok) throw new Error('Telegram rejected the request')
+
+  let result
+  try {
+    result = await readJson(`https://api.telegram.org/bot${token}/${method}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+  } catch (error) {
+    const reason = error instanceof UpstreamHttpError ? `HTTP ${error.status}`
+      : error?.name === 'TimeoutError' ? 'request timed out'
+      : error instanceof SyntaxError ? 'invalid response'
+      : 'could not reach Telegram'
+    throw telegramFailure(method, reason)
+  }
+
+  if (result?.ok !== true) {
+    const reason = Number.isInteger(result?.error_code) ? `API error ${result.error_code}` : 'request rejected'
+    throw telegramFailure(method, reason)
+  }
 }
 
 function send(env, chatId, text) {
