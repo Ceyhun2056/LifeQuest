@@ -1,4 +1,9 @@
 .level-postcard {
+  /* Center the native dialog after the global margin reset. */
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  height: fit-content;
   width: min(32rem, calc(100vw - 2rem));
   max-height: calc(100dvh - 2rem);
   padding: 0;
@@ -35,7 +40,8 @@
 }
 
 .level-postcard-body { padding: 1.5rem; }
-.level-postcard-body h2 { margin: 0; }
+.level-postcard-body h2 { font-weight: 700; }
+.level-postcard-body form { margin-top: .75rem; }
 .level-postcard-xp { color: #64501c; font-weight: 700; text-transform: uppercase; }
 
 .level-postcard-sparks {
@@ -50,6 +56,12 @@
 .level-postcard-sparks span:nth-child(1) { top: 20%; left: 24%; }
 .level-postcard-sparks span:nth-child(2) { top: 54%; right: 23%; }
 .level-postcard-sparks span:nth-child(3) { top: 14%; right: 14%; }
+
+@media (max-width: 760px), (max-height: 480px) {
+  .level-postcard-art { min-height: clamp(7rem, 30dvh, 13rem); }
+  .level-postcard-avatar { width: clamp(4rem, 16dvh, 6rem); }
+  .level-postcard-body { padding: 1rem; }
+}
 
 @media (prefers-reduced-motion: no-preference) {
   .level-postcard[open] { animation: postcard-arrive 240ms ease-out both; }

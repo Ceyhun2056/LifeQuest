@@ -8,6 +8,8 @@ async function registerAndSignIn(page: Page) {
   await page.goto('/')
   await expect(page).toHaveURL(/\/sign-in$/)
   await page.getByRole('link', { name: 'New to LifeQuest? Create an account' }).click()
+  // Wait for the registration form before filling fields shared with sign-in.
+  await expect(page.getByLabel('Confirm password', { exact: true })).toBeVisible()
   await page.getByLabel('Email').fill(email)
   await page.getByLabel('Password', { exact: true }).fill(password)
   await page.getByLabel('Confirm password', { exact: true }).fill(password)
@@ -132,7 +134,7 @@ test('shows journal progress and restores the chosen character across sessions',
   await expect(page.getByAltText('Stargazer and a companion on Willow Trail')).toBeVisible()
 })
 
-test('opens a static level-up postcard when reduced motion is enabled', async ({ page }) => {
+test('centers the level-up postcard and keeps its button reachable', async ({ page }, testInfo) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await registerAndSignIn(page)
   for (const title of ['First challenge', 'Second challenge']) {
@@ -148,7 +150,19 @@ test('opens a static level-up postcard when reduced motion is enabled', async ({
   const postcard = page.getByRole('dialog', { name: 'Level up!' })
   await expect(postcard.getByText('Trailkeeper reached Level 2.')).toBeVisible()
   await expect(postcard).toHaveCSS('animation-name', 'none')
-  await postcard.getByRole('button', { name: 'Keep exploring' }).click()
+  if (testInfo.project.name === 'mobile') await page.setViewportSize({ width: 320, height: 360 })
+
+  const bounds = await postcard.boundingBox()
+  const viewport = page.viewportSize()
+  if (!bounds || !viewport) throw new Error('Missing level-up dialog or viewport bounds')
+  expect(bounds.x).toBeGreaterThanOrEqual(15)
+  expect(bounds.y).toBeGreaterThanOrEqual(15)
+  expect(Math.abs(bounds.x * 2 + bounds.width - viewport.width)).toBeLessThan(2)
+  expect(Math.abs(bounds.y * 2 + bounds.height - viewport.height)).toBeLessThan(2)
+
+  const dismiss = postcard.getByRole('button', { name: 'Keep exploring' })
+  await expect(dismiss).toBeInViewport({ ratio: 1 })
+  await dismiss.click()
   await expect(postcard).toBeHidden()
   await expect(page.getByRole('heading', { name: 'Level 2' })).toBeVisible()
 })
@@ -300,7 +314,7 @@ test('shows a seven-step map and completes a quest from Dashboard View all', asy
   await nav(page, 'Dashboard').click()
   await page.getByRole('link', { name: 'View all', exact: true }).click()
   await page.getByRole('button', { name: 'Mark "Study topic 1" complete' }).click()
-  await expect(page.getByRole('status')).toHaveText('Study topic 1 completed. Earned 10 XP.')
+  await expect(page.getByRole('status').filter({ hasText: 'Study topic 1 completed. Earned 10 XP.' })).toBeVisible()
   await page.getByRole('button', { name: 'Completed', exact: true }).click()
   await expect(page.getByRole('link', { name: /Study topic 1/ })).toBeVisible()
   await nav(page, 'Dashboard').click()
