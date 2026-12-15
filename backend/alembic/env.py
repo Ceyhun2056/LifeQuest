@@ -1,7 +1,7 @@
 from alembic import context
 
-from app import models
-from app.db import database_url, get_engine
+from app.database import models
+from app.database.session import database_url, get_engine
 
 
 def run_migrations() -> None:

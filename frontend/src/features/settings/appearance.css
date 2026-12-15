@@ -1,0 +1,54 @@
+.account-appearance { min-height: 100dvh; background: var(--color-paper); color: var(--color-ink); }
+.account-appearance[data-theme="golden-hour"] {
+  --color-paper: #f9e7c7;
+  --color-card: #fff4dc;
+  --color-deep: #53374e;
+  --color-rule: #d8bb94;
+  --color-purple: #75488c;
+  --color-lavender: #f4dfd8;
+}
+.account-appearance[data-theme="moonlit"] {
+  color-scheme: dark;
+  --color-paper: #19182e;
+  --color-card: #262540;
+  --color-ink: #f4ead9;
+  --color-muted: #d0c3de;
+  --color-deep: #211d38;
+  --color-rule: #59516f;
+  --color-purple: #7657bc;
+  --color-lavender: #352c55;
+  --color-sage: #8ad5b7;
+  --quest-input: #1f1e35;
+}
+[data-theme="moonlit"] .panel { box-shadow: 4px 5px #100e21; }
+[data-theme="moonlit"] .nav a.active { color: #2c2647; }
+[data-theme="moonlit"] .quest-dialog,
+[data-theme="moonlit"] .level-postcard { background: var(--color-card); }
+[data-theme="moonlit"] .level-postcard-xp { color: var(--color-gold); }
+[data-cosmetic="frame"] .avatar { border-color: #e0ad57; outline: 2px solid #e0ad57; outline-offset: 2px; }
+[data-cosmetic="pennant"] .avatar { position: relative; }
+[data-cosmetic="pennant"] .avatar::after {
+  content: '';
+  position: absolute;
+  width: 13px;
+  height: 12px;
+  top: -3px;
+  right: -6px;
+  background: #dcb157;
+  clip-path: polygon(0 0, 100% 0, 72% 55%, 100% 100%, 0 100%);
+}
+[data-cosmetic="trail-colors"] :is(.avatar img, .trail-idle, .level-postcard-avatar) { filter: hue-rotate(48deg) saturate(1.3); }
+.account-appearance[data-motion="reduced"] *,
+.account-appearance[data-motion="reduced"] *::before,
+.account-appearance[data-motion="reduced"] *::after { animation: none !important; transition-duration: 0s !important; }
+
+[data-theme="moonlit"] :is(.questline-panel, .line-next, .line-steps > li.current, .current > .line-state, .completed > .line-state) { color: #2c2647; }
+[data-theme="moonlit"] :is(.questline-panel p, .line-next .line-progress, .line-steps > li.current time) { color: #365f53; }
+[data-theme="moonlit"] .achievement-status.is-earned { color: #365f53; }
+[data-theme="moonlit"] .line-map-title { color: #f4ead9; }
+[data-theme="moonlit"] .line-marker.upcoming { color: #ede2ff; }
+[data-theme="moonlit"] .line-detail-grid .line-state { background: transparent; }
+@media (max-width: 760px) { [data-theme="moonlit"] .nav a.active { color: #ffdd88; } }
+
+[data-theme="moonlit"] :is(.character-option:has(input:checked), .journal-streak .journal-day-active) { color: #2c2647; }
+[data-theme="moonlit"] .character-option:has(input:checked) p { color: #4b405c; }

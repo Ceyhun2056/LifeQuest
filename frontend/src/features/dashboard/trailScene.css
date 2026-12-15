@@ -1,0 +1,14 @@
+.trail-scene { overflow: hidden; }
+.trail-scene .trail-idle { position: absolute; left: 51%; bottom: 13%; width: 16%; height: 31%; object-fit: contain; }
+.trail-warm-tint { filter: sepia(.32) saturate(1.22) brightness(.96); }
+.trail-sparks { position: absolute; inset: 0; pointer-events: none; }
+.trail-sparks i { position: absolute; width: 5px; height: 5px; background: #ffdf89; box-shadow: 3px 0 #ffdf89, -3px 0 #ffdf89, 0 3px #ffdf89, 0 -3px #ffdf89; opacity: .65; }
+.trail-sparks i:nth-child(1) { left: 27%; bottom: 24%; }
+.trail-sparks i:nth-child(2) { left: 77%; bottom: 31%; animation-delay: -1s; }
+.trail-sparks i:nth-child(3) { left: 66%; bottom: 20%; animation-delay: -2s; }
+@media (prefers-reduced-motion: no-preference) {
+  .trail-scene .trail-idle { animation: trail-idle 2.8s steps(2, end) infinite; }
+  .trail-sparks i { animation: trail-sparkle 3.6s steps(2, end) infinite alternate; }
+}
+@keyframes trail-idle { 50% { transform: translateY(-3px); } }
+@keyframes trail-sparkle { to { opacity: .25; } }

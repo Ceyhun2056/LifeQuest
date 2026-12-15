@@ -122,14 +122,14 @@ qualifies for First Quest and Trailblazer.
 
 ## AI questline drafts
 
-Set `GEMINI_API_KEY` in the backend's local `.env` or server environment and
-restart the backend. `GEMINI_MODEL` defaults to `gemini-3.1-flash-lite`.
-The backend sends the submitted goal and planning window to Gemini. Other
+Set `GROQ_API_KEY` in the backend's local `.env` or server environment and
+restart the backend. `GROQ_MODEL` defaults to `openai/gpt-oss-20b`.
+The backend sends the submitted goal and planning window to Groq. Other
 account data stays in LifeQuest.
 
 Send an authenticated `POST /ai/questline-drafts` request with a `goal` (1–1500
 characters) and an optional `target_date` (ISO calendar date, `YYYY-MM-DD`).
-The date must be today or later in UTC. When omitted, Gemini plans within the
+The date must be today or later in UTC. When omitted, Groq plans within the
 next 14 days. The response contains a suggested `title`, the original `goal`,
 and 1–8 editable `quests`, each with a `title`, `description`, `difficulty`, and
 `due_date` (calendar date). To save the reviewed draft, send it to
@@ -138,9 +138,9 @@ using the user's local date and preferred time.
 
 Draft generation writes nothing to the database. Provider failures return
 a retryable service message. Missing configuration returns 503. Accounts,
-quests, and manual questline creation can run without Gemini configuration.
+quests, and manual questline creation can run without Groq configuration.
 
-[Gemini structured outputs](https://ai.google.dev/gemini-api/docs/structured-output)
+[Groq structured outputs](https://console.groq.com/docs/structured-outputs)
 
 ## Backend integration tests
 
@@ -149,7 +149,7 @@ From `backend/`, install `requirements.txt` and set
 `postgresql+psycopg://lifequest:lifequest@localhost:5432/lifequest_test`.
 The test role needs permission to create a schema in that database. The suite
 runs migrations in a temporary schema and removes it when finished. It uses
-simulated Gemini responses and requires no API key.
+simulated Groq responses and requires no API key.
 
 Run all backend tests with:
 
@@ -163,7 +163,7 @@ Send an authenticated `POST /ai/quest-recommendations` with
 `{"questline_id": 1}`. It returns `{"quests": [...]}` with up to three
 optional suggestions in the same format as draft quests. Only the chosen
 questline's goal (or its title if the goal is blank) and up to 20 completed
-and 20 active quest titles from that questline are sent to Gemini. Suggestions
+and 20 active quest titles from that questline are sent to Groq. Suggestions
 with an existing or repeated title are dropped. Requests for someone else's
 questline return 404.
 
@@ -216,7 +216,7 @@ monitoring worker per deployment. The counters and alert state are in memory.
 | `/health`, every 30 s | Three consecutive failed checks |
 | `/health/db`, every 60 s | Two consecutive failed PostgreSQL checks |
 | `/metrics`, every 30 s | Five HTTP 5xx responses within five minutes |
-| `/metrics`, every 30 s | Three consecutive failed Gemini requests |
+| `/metrics`, every 30 s | Three consecutive failed Groq requests |
 | `/metrics`, every 30 s | An increase in failed quest-completion transactions |
 
 `/metrics` requires `Authorization: Bearer <MONITOR_METRICS_TOKEN>`. The
@@ -225,3 +225,23 @@ alert per active incident, rate-limits repeats of the same rule to five minutes,
 and posts a recovery when the condition clears. Alerts contain no account,
 goal, or quest text. To verify the outage flow, stop FastAPI locally, wait
 for the alert, then restart it while leaving the worker running.
+
+### Optional Telegram commands
+
+1. Stop the command listener if one is already running. Each team member
+   should open a private chat with the bot and send `/start`.
+2. Run `python -m app.monitor_worker --find-users` from `backend/` (use the
+   virtual environment's Python). Match each printed ID to the teammate who
+   sent the message before adding it to the allowlist.
+3. Put the approved IDs in the local `.env`, for example
+   `TELEGRAM_ADMIN_IDS=123456789,987654321`. Restart FastAPI to pick up the
+   metrics counter, and start the monitoring worker as usual.
+4. Send `/start` again to register the private menu. Use `/status` to check
+   FastAPI, PostgreSQL and Groq. Use `/testalert` to send a test notification
+   to the configured channel. The command has a one-minute cooldown.
+
+Only allowlisted users can use the commands, and their replies go to their
+private bot chats. A zero Groq request count means the API has observed no
+Groq requests since it started. Commands are optional and use a separate
+listener from the alert scheduler. Use a single command listener per bot.
+For a second worker during the outage demo, pass `--alerts-only`.

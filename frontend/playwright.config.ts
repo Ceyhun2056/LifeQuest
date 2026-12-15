@@ -17,6 +17,6 @@ export default defineConfig({
   webServer: {
     command: 'npm run dev -- --host 127.0.0.1 --port 5177 --strictPort',
     url: 'http://127.0.0.1:5177',
-    env: { LIFEQUEST_API_ORIGIN: apiOrigin, LIFEQUEST_LIVE_DRAFTS: 'false' },
+    env: { LIFEQUEST_API_ORIGIN: apiOrigin, LIFEQUEST_LIVE_DRAFTS: 'true' },
   },
 })

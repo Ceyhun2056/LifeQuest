@@ -1,0 +1,19 @@
+.hero-xp-meter span { display: block; height: 100%; background: var(--meter-fill); }
+.quest-awarded-xp { display: inline-block; font-weight: 700; }
+[data-theme="moonlit"] .quest-row.done { background: #34364d; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .hero-xp-meter span { transition: width 380ms ease-out; }
+  .quest-just-completed input { animation: quest-check-stamp 300ms ease-out; }
+  .quest-awarded-xp { animation: quest-xp-rise 460ms ease-out both; }
+}
+
+@keyframes quest-check-stamp {
+  from { transform: scale(.78); }
+  60% { transform: scale(1.24); }
+}
+
+@keyframes quest-xp-rise {
+  from { opacity: 0; transform: translateY(9px); }
+  65% { transform: translateY(-6px); }
+}

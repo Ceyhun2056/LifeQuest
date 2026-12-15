@@ -8,40 +8,47 @@ from fastapi.testclient import TestClient
 from sqlalchemy.exc import SQLAlchemyError
 
 from app import main
-from app.gemini import request_json
-from app.monitor_worker import Alert, Monitor, Telegram, TelegramError
-from app.monitoring import MonitoringMetrics
+from app.ai.groq import request_json
+from app.monitoring.telegram import Telegram, TelegramError
+from app.monitoring.worker import Alert, Monitor
+from app.monitoring.metrics import MonitoringMetrics
 
 
 class MonitoringTests(TestCase):
     def test_metrics_are_authenticated_and_server_error_window_expires(self):
         now = [1000]
         metrics = MonitoringMetrics(clock=lambda: now[0])
-        with patch.dict("os.environ", {"MONITOR_METRICS_TOKEN": "local-test-token"}),                 patch("app.monitoring.load_dotenv"), patch("app.main.metrics", metrics),                 patch("app.monitoring.metrics", metrics), TestClient(main.app) as client:
+        with patch.dict("os.environ", {"MONITOR_METRICS_TOKEN": "local-test-token"}),                 patch("app.monitoring.routes.load_dotenv"), patch("app.main.metrics", metrics),                 patch("app.monitoring.routes.metrics", metrics), TestClient(main.app) as client:
             headers = {"Authorization": "Bearer local-test-token"}
             self.assertEqual(client.get("/metrics").status_code, 401)
             self.assertEqual(client.get("/metrics", headers={"Authorization": "Bearer wrong"}).status_code, 401)
-            with patch("app.monitoring.get_engine", side_effect=SQLAlchemyError("private fixture")),                     self.assertLogs("uvicorn.error.lifequest.monitoring") as logs:
+            with patch("app.monitoring.routes.get_engine", side_effect=SQLAlchemyError("private fixture")),                     self.assertLogs("uvicorn.error.lifequest.monitoring") as logs:
                 self.assertEqual(client.get("/health/db").status_code, 503)
             self.assertNotIn("private fixture", " ".join(logs.output))
             self.assertEqual(client.get("/metrics", headers=headers).json()["http_5xx_last_5m"], 1)
             now[0] += 300
             self.assertEqual(client.get("/metrics", headers=headers).json()["http_5xx_last_5m"], 0)
 
-    def test_gemini_failure_streak_resets_on_success(self):
+    def test_groq_failure_streak_resets_on_success(self):
         metrics = MonitoringMetrics()
         request = httpx.Request("POST", "https://example.com")
         failure = httpx.Response(429, request=request)
         success = httpx.Response(200, request=request, json={
-            "candidates": [{"finishReason": "STOP", "content": {"parts": [{"text": "{}"}]}}],
+            "choices": [{"finish_reason": "stop", "message": {"content": "{}"}}],
         })
-        with patch.dict("os.environ", {"GEMINI_API_KEY": "local-test-key"}),                 patch("app.gemini.metrics", metrics),                 patch("app.gemini.httpx.post", side_effect=[failure, failure, failure, success]):
+        with (
+            patch.dict("os.environ", {"GROQ_API_KEY": "local-test-key", "GROQ_MODEL": ""}),
+            patch("app.ai.groq.metrics", metrics),
+            patch("app.ai.groq.httpx.post", side_effect=[failure, failure, failure, success]) as provider,
+        ):
             for _ in range(3):
-                with self.assertRaises(HTTPException):
+                with self.assertRaises(HTTPException) as error:
                     request_json("instruction", {}, {})
+                self.assertEqual(error.exception.status_code, 503)
             self.assertEqual(metrics.snapshot().gemini_consecutive_failures, 3)
             self.assertEqual(request_json("instruction", {}, {}), "{}")
             self.assertEqual(metrics.snapshot().gemini_consecutive_failures, 0)
+            self.assertEqual(provider.call_args.kwargs["json"]["model"], "openai/gpt-oss-20b")
 
     def test_independent_polls_trigger_all_five_alerts_and_recover(self):
         state = dict(instance_id="api", http_5xx_last_5m=0,

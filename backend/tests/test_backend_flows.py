@@ -38,7 +38,7 @@ class BackendFlowTests(TestCase):
 
         engine = create_engine(url, connect_args={"options": f"-csearch_path={schema}"})
         cls.addClassCleanup(engine.dispose)
-        cls.enterClassContext(patch("app.db.get_engine", return_value=engine))
+        cls.enterClassContext(patch("app.database.session.get_engine", return_value=engine))
         command.upgrade(Config("alembic.ini"), "head")
 
     def setUp(self):
@@ -64,6 +64,64 @@ class BackendFlowTests(TestCase):
         return self.result(self.client.post(
             "/quests", headers=headers, json={"title": title, "difficulty": difficulty},
         ), 201)
+
+    def test_recurring_quest_schedules_one_new_occurrence_per_completion(self):
+        _, headers = self.account()
+        data = {"title": "Review notes", "difficulty": "easy", "repeat": "daily"}
+        self.assertEqual(self.client.post("/quests", headers=headers, json=data).status_code, 422)
+
+        overdue = datetime.now(timezone.utc) - timedelta(days=3, hours=1)
+        data["due_at"] = overdue.isoformat()
+        first = self.result(self.client.post("/quests", headers=headers, json=data), 201)
+        member = {"title": "Study", "quest_ids": [first["id"]]}
+        self.assertEqual(self.client.post("/questlines", headers=headers, json=member).status_code, 409)
+        path = f"/quests/{first['id']}/complete"
+        for _ in range(2):
+            result = self.result(self.client.post(path, headers=headers), 200)
+            self.assertEqual(result["progress"]["total_xp"], 10)
+
+        second, completed = self.result(self.client.get("/quests", headers=headers), 200)
+        self.assertEqual(completed["id"], first["id"])
+        self.assertEqual(second["repeat"], "daily")
+        self.assertEqual(datetime.fromisoformat(second["due_at"]), overdue + timedelta(days=4))
+        self.assertIsNone(second["completed_at"])
+
+    def test_questline_milestone_reward_and_weekly_recap(self):
+        _, headers = self.account()
+        _, other = self.account()
+        preferences = {"theme": "moonlit", "motion": "reduced", "cosmetic": "frame"}
+        self.assertEqual(self.client.put("/preferences", headers=headers, json=preferences).status_code, 403)
+        templates = self.result(self.client.get("/questline-templates", headers=headers), 200)
+        study = templates[0]
+        tomorrow = datetime.now(timezone.utc) + timedelta(days=1)
+        study["quests"][0]["due_at"] = tomorrow.isoformat()
+        line = self.result(self.client.post("/questlines", headers=headers, json={
+            field: study[field] for field in ("title", "goal", "quests")
+        }), 201)
+        line_path = f"/questlines/{line['id']}"
+        self.assertTrue(line["quests"][1]["milestone"])
+        reordered = self.result(self.client.put(line_path + "/quests", headers=headers, json={
+            "quest_ids": [step["id"] for step in reversed(line["quests"])]
+        }), 200)
+        self.assertTrue(reordered["quests"][1]["milestone"])
+        planner = self.result(self.client.get("/planner?time_zone=Asia/Baku", headers=headers), 200)
+        self.assertEqual([quest["id"] for quest in planner["quests"]], [line["quests"][0]["id"]])
+        self.assertEqual(self.result(self.client.get("/planner", headers=other), 200)["quests"], [])
+
+        for step in reordered["quests"]:
+            self.result(self.client.post(f"/quests/{step['id']}/complete", headers=headers), 200)
+
+        self.assertEqual(self.client.delete(line_path, headers=headers).status_code, 204)
+        self.assertEqual(self.result(self.client.put("/preferences", headers=headers, json=preferences), 200), preferences)
+        self.assertEqual(self.result(self.client.get("/preferences", headers=headers), 200), preferences)
+        planner = self.result(self.client.get("/planner", headers=headers), 200)
+        self.assertEqual(planner["recap"], {
+            "quests_completed": 3, "xp_earned": 85, "questlines_advanced": 1, "questlines_finished": 1,
+        })
+        badges = {badge["id"]: badge for badge in self.result(self.client.get("/achievements", headers=headers), 200)}
+        self.assertTrue(badges["trails-end"]["earned"])
+        self.assertEqual((badges["hard-road"]["current"], badges["hard-road"]["target"]), (1, 5))
+        self.assertEqual(self.client.get("/planner?time_zone=invalid", headers=headers).status_code, 422)
 
     def test_session_requires_login_and_is_revoked_at_logout(self):
         account, headers = self.account()
@@ -129,8 +187,14 @@ class BackendFlowTests(TestCase):
             second = pool.submit(complete)
             results = [self.result(response.result(timeout=10), 200) for response in (first, second)]
 
-        self.assertEqual(results[0], results[1])
-        self.assertIsNotNone(results[0]["quest"]["completed_at"])
+        awarded, repeated = sorted(results, key=lambda result: result["xp_awarded"], reverse=True)
+        self.assertEqual(awarded["quest"], repeated["quest"])
+        self.assertEqual(awarded["progress"], repeated["progress"])
+        self.assertEqual(awarded["xp_awarded"], 50)
+        self.assertEqual(repeated["xp_awarded"], 0)
+        self.assertEqual({badge["id"] for badge in awarded["unlocked_achievements"]}, {"first-quest", "trails-end"})
+        self.assertEqual(repeated["unlocked_achievements"], [])
+        self.assertIsNotNone(awarded["quest"]["completed_at"])
         self.assertEqual(results[0]["progress"]["total_xp"], 50)
         next_quest = self.quest(owner, "Complete mock exam", "hard")["id"]
         leveled = self.result(self.client.post(f"/quests/{next_quest}/complete", headers=owner), 200)
@@ -147,7 +211,6 @@ class BackendFlowTests(TestCase):
 
         def earned(headers):
             badges = self.result(self.client.get("/achievements", headers=headers), 200)
-            self.assertEqual(len(badges), 3)
             return {badge["id"] for badge in badges if badge["earned"]}
 
         self.assertEqual(earned(owner), set())
@@ -164,10 +227,10 @@ class BackendFlowTests(TestCase):
             quest_id = self.quest(owner, f"Milestone quest {index}", difficulty)["id"]
             self.result(self.client.post(f"/quests/{quest_id}/complete", headers=owner), 200)
             if index in (4, 5, 14):
-                expected = {"first-quest"} if index == 4 else {"first-quest", "trailblazer"}
+                expected = {"first-quest"} if index == 4 else {"first-quest", "trailblazer", "hard-road"}
                 self.assertEqual(earned(owner), expected)
 
-        all_badges = {"first-quest", "trailblazer", "questmaster"}
+        all_badges = {"first-quest", "trailblazer", "questmaster", "hard-road"}
         self.assertEqual(earned(owner), all_badges)
         self.assertEqual(self.client.delete(f"/quests/{quest_id}", headers=owner).status_code, 204)
         self.assertEqual(earned(owner), all_badges)
@@ -182,11 +245,22 @@ class BackendFlowTests(TestCase):
             "difficulty": "easy",
             "due_date": due.isoformat(),
         }]}
-        with patch.dict(os.environ, {"GEMINI_API_KEY": "test-placeholder", "GEMINI_MODEL": "test-model"}):
-            with patch("app.gemini.httpx.post", return_value=self.gemini_reply(draft)):
+        with patch.dict(os.environ, {"GROQ_API_KEY": "test-placeholder", "GROQ_MODEL": "openai/gpt-oss-20b"}):
+            with patch("app.ai.groq.httpx.post", return_value=self.groq_reply(draft)) as provider:
                 result = self.result(self.client.post(
                     "/ai/questline-drafts", headers=headers, json={"goal": "Prepare for the exam"},
                 ), 200)
+        request = provider.call_args
+        self.assertEqual(request.args[0], "https://api.groq.com/openai/v1/chat/completions")
+        self.assertEqual(request.kwargs["headers"], {"Authorization": "Bearer test-placeholder"})
+        payload = request.kwargs["json"]
+        self.assertEqual(payload["model"], "openai/gpt-oss-20b")
+        self.assertEqual([message["role"] for message in payload["messages"]], ["system", "user"])
+        self.assertEqual(payload["response_format"]["type"], "json_schema")
+        structured_output = payload["response_format"]["json_schema"]
+        self.assertIs(structured_output["strict"], True)
+        self.assertIs(structured_output["schema"]["additionalProperties"], False)
+        self.assertIs(structured_output["schema"]["properties"]["quests"]["items"]["additionalProperties"], False)
         self.assertEqual(result["quests"], draft["quests"])
         self.assertEqual(self.result(self.client.get("/questlines", headers=headers), 200), [])
         self.assertEqual(self.result(self.client.get("/quests", headers=headers), 200), [])
@@ -203,15 +277,17 @@ class BackendFlowTests(TestCase):
         _, headers = self.account()
         path = "/ai/questline-drafts"
         body = {"goal": "Prepare for the exam"}
-        with patch.dict(os.environ, {"GEMINI_API_KEY": "test-placeholder", "GEMINI_MODEL": "test-model"}):
-            with patch("app.gemini.httpx.post") as provider:
+        with patch.dict(os.environ, {"GROQ_API_KEY": "test-placeholder", "GROQ_MODEL": "openai/gpt-oss-20b"}):
+            with patch("app.ai.groq.httpx.post") as provider:
                 self.assertEqual(self.client.post(path, json=body).status_code, 401)
                 self.assertEqual(self.client.post(path, headers=headers, json={
                     **body, "target_date": "2000-01-01",
                 }).status_code, 422)
                 provider.assert_not_called()
 
-                provider.return_value = self.gemini_reply({"title": "Invalid", "quests": []})
+                provider.return_value = self.groq_reply({"title": "Invalid", "quests": []})
+                self.assertEqual(self.client.post(path, headers=headers, json=body).status_code, 502)
+                provider.return_value = self.groq_reply({}, finish_reason="length")
                 self.assertEqual(self.client.post(path, headers=headers, json=body).status_code, 502)
                 provider.side_effect = httpx.ReadTimeout("test provider timeout")
                 self.assertEqual(self.client.post(path, headers=headers, json=body).status_code, 504)
@@ -238,37 +314,35 @@ class BackendFlowTests(TestCase):
             "due_date": tomorrow,
         }
         before = self.result(self.client.get("/quests", headers=owner), 200)
-        with patch.dict(os.environ, {"GEMINI_API_KEY": "test-placeholder", "GEMINI_MODEL": "test-model"}):
-            with patch("app.gemini.httpx.post") as provider:
+        with patch.dict(os.environ, {"GROQ_API_KEY": "test-placeholder", "GROQ_MODEL": "openai/gpt-oss-20b"}):
+            with patch("app.ai.groq.httpx.post") as provider:
                 self.assertEqual(self.client.post(path, json=request).status_code, 401)
                 self.assertEqual(self.client.post(path, headers=other, json=request).status_code, 404)
                 provider.assert_not_called()
-                provider.return_value = self.gemini_reply({"quests": [
+                provider.return_value = self.groq_reply({"quests": [
                     {**suggestion, "title": "SOLVE   practice problems"}, suggestion,
                     {**suggestion, "title": "Take a Timed Mock Exam"},
                 ]})
                 result = self.result(self.client.post(path, headers=owner, json=request), 200)
                 self.assertEqual(result, {"quests": [suggestion]})
-                contents = provider.call_args.kwargs["json"]["contents"]
-                context = json.loads(contents[0]["parts"][0]["text"])
+                payload = provider.call_args.kwargs["json"]
+                context = json.loads(payload["messages"][1]["content"])
                 self.assertEqual(context["goal"], "Prepare for the final")
                 self.assertEqual(context["completed_quests"], ["Read chapter three"])
                 self.assertEqual(context["active_quests"], ["Solve practice problems"])
-                provider.return_value = self.gemini_reply({"quests": [{**suggestion, "due_date": "2000-01-01"}]})
+                provider.return_value = self.groq_reply({"quests": [{**suggestion, "due_date": "2000-01-01"}]})
                 self.assertEqual(self.client.post(path, headers=owner, json=request).status_code, 502)
-                provider.return_value = self.gemini_reply({"quests": []})
+                provider.return_value = self.groq_reply({"quests": []})
                 self.assertEqual(self.result(self.client.post(path, headers=owner, json=request), 200), {"quests": []})
 
         self.assertEqual(self.result(self.client.get("/quests", headers=owner), 200), before)
 
     @staticmethod
-    def gemini_reply(draft):
+    def groq_reply(draft, finish_reason="stop"):
         return httpx.Response(
             200,
-            request=httpx.Request("POST", "https://generativelanguage.googleapis.com"),
-            json={"candidates": [{"finishReason": "STOP", "content": {
-                "parts": [{"text": json.dumps(draft)}],
-            }}]},
+            request=httpx.Request("POST", "https://api.groq.com/openai/v1/chat/completions"),
+            json={"choices": [{"finish_reason": finish_reason, "message": {"content": json.dumps(draft)}}]},
         )
 
     def test_journal_keeps_awarded_xp_and_avatar_is_private(self):
@@ -301,7 +375,7 @@ class BackendFlowTests(TestCase):
     def test_failed_quest_completion_rolls_back_and_counts_transaction(self):
         from sqlalchemy.exc import SQLAlchemyError
 
-        from app.monitoring import metrics
+        from app.monitoring.metrics import metrics
 
         _, owner = self.account()
         quest = self.quest(owner, "Finish practice", "medium")
